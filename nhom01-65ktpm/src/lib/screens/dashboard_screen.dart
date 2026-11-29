@@ -1085,7 +1085,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                   ),
                   child: const Icon(Icons.timer_rounded, color: Color(0xFF10B981), size: 20),
                 ),
-                title: const Text('Bộ đếm Phiên tập (Drill Timer)', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFF8FAFC), fontSize: 14)),
+                title: const Text('Bộ đếm phiên tập', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFF8FAFC), fontSize: 14)),
                 trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF94A3B8)),
                 onTap: () {
                   Navigator.pop(ctx);
