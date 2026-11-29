@@ -8,6 +8,7 @@ import 'profile_screen.dart';
 import 'login_screen.dart';
 import 'match_journal_screen.dart';
 import 'analytics_screen.dart';
+import '../features/drill_timer/views/drill_list_screen.dart';
 
 /// Neon Pitch UI Deluxe (Pro Athlete Level):
 /// Background: Deep Pitch Radial Dark #0A0E17 -> #0D1117
@@ -1106,6 +1107,27 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                       MaterialPageRoute(builder: (context) => const AnalyticsScreen()),
                     );
                   }
+                },
+              ),
+
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.timer_rounded, color: Color(0xFF10B981), size: 20),
+                ),
+                title: const Text('Bộ đếm phiên tập', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFF8FAFC), fontSize: 14)),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF94A3B8)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const DrillListScreen()),
+                  );
                 },
               ),
 
