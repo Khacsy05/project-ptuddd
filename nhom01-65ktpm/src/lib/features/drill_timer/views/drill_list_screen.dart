@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/drill_item.dart';
 import '../models/drill_presets.dart';
+import '../services/drill_repository.dart';
+import '../widgets/add_drill_sheet.dart';
 import 'drill_history_screen.dart';
 import 'drill_timer_screen.dart';
 
@@ -55,9 +57,37 @@ class _DrillListScreenState extends State<DrillListScreen> {
     }
   }
 
+  Future<void> _handleAddDrill() async {
+    final created = await showAddDrillSheet(context);
+    if (created == null || !mounted) return;
+
+    setState(() {
+      DrillRepository.addCustomDrill(created);
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Đã thêm bài tập "${created.title}"'),
+        backgroundColor: const Color(0xFF10B981),
+      ),
+    );
+  }
+
+  void _handleDeleteDrill(DrillItem drill) {
+    setState(() {
+      DrillRepository.removeCustomDrill(drill.id);
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Đã xóa bài tập "${drill.title}"'),
+        backgroundColor: const Color(0xFF131D2E),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final drills = DrillPresets.getByCategory(_selectedCategory);
+    final drills = DrillRepository.filterDrills(category: _selectedCategory);
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0E17),
@@ -90,6 +120,16 @@ class _DrillListScreenState extends State<DrillListScreen> {
             ),
           ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: const Color(0xFF10B981),
+        foregroundColor: const Color(0xFF000000),
+        onPressed: _handleAddDrill,
+        icon: const Icon(Icons.add),
+        label: const Text(
+          'TẠO BÀI TẬP',
+          style: TextStyle(fontWeight: FontWeight.w900),
+        ),
       ),
       body: Column(
         children: [
@@ -135,7 +175,7 @@ class _DrillListScreenState extends State<DrillListScreen> {
           ),
           Expanded(
             child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
               itemCount: drills.length,
               separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
@@ -151,12 +191,13 @@ class _DrillListScreenState extends State<DrillListScreen> {
 
   Widget _buildDrillCard(BuildContext context, DrillItem drill) {
     final categoryColor = _getCategoryColor(drill.category);
+    final isCustom = DrillRepository.isCustomDrill(drill.id);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF131D2E),
+    return Material(
+      color: const Color(0xFF131D2E),
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF283856), width: 1),
+        side: const BorderSide(color: Color(0xFF283856), width: 1),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -205,27 +246,63 @@ class _DrillListScreenState extends State<DrillListScreen> {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: categoryColor.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            drill.category,
-                            style: TextStyle(
-                              color: categoryColor,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: categoryColor.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                drill.category,
+                                style: TextStyle(
+                                  color: categoryColor,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
-                          ),
+                            if (isCustom) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF38BDF8)
+                                      .withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text(
+                                  'Tự tạo',
+                                  style: TextStyle(
+                                    color: Color(0xFF38BDF8),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ],
                     ),
                   ),
+                  if (isCustom)
+                    IconButton(
+                      tooltip: 'Xóa bài tập',
+                      onPressed: () => _handleDeleteDrill(drill),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: Color(0xFFEF4444),
+                        size: 22,
+                      ),
+                    ),
                   const Icon(
                     Icons.play_circle_fill_rounded,
                     color: Color(0xFF10B981),
