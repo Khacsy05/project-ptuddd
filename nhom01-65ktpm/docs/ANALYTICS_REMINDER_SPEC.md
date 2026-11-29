@@ -16,7 +16,8 @@ Phân hệ **Thống kê Phong độ Cầu thủ & Nhắc lịch ra sân** đón
 1. **Biểu đồ Cột Thể Lực 7 Ngày Qua (Weekly Fitness Bar Chart):** Trực quan hóa số phút tập luyện và số bài drill rèn luyện mỗi ngày từ Thứ 2 đến Chủ nhật.
 2. **Lưới Lịch Nhiệt Kỷ Luật Tháng (Monthly Discipline Heatmap Grid):** Hiển thị trực quan mức độ tuân thủ kỷ luật hàng ngày tương tự GitHub Contribution Graph với 5 cấp độ màu.
 3. **Báo Cáo Tổng Hợp Phong Độ (KPIs Dashboard):** Tổng số phút tập luyện tuần/tháng, số trận ra sân, số bàn thắng, kiến tạo, điểm phong độ trung bình (1-5 ⭐) và chuỗi kỷ luật liên tục (Streak 🔥).
-4. **Hệ Thống Lập Lịch Nhắc Nhở Ra Sân (Smart Training Reminders):** Hẹn giờ tập luyện sân cỏ cố định, thông báo giãn cơ, phục hồi, bổ sung nước với chức năng Thử chuông, Bật/Tắt, Thêm/Sửa/Xóa linh hoạt.
+4. **Thẻ Tóm Tắt & Phân Tích Kỷ Luật Tuần (Weekly Discipline Summary Card):** Tự động thống kê ngày bứt phá nhất tuần (Best Day), tỷ lệ tăng trưởng % so với tuần trước và đưa ra lời khuyên động lực duy trì phong độ cá nhân.
+5. **Hệ Thống Lập Lịch Nhắc Nhở Ra Sân & Bộ Lọc Hoạt Động (Smart Reminders & Category Filter):** Hẹn giờ tập luyện sân cỏ cố định, thông báo giãn cơ, phục hồi, bổ sung nước với thanh lọc danh mục theo loại hoạt động (Tất cả, Tập luyện, Thể lực, Giãn cơ, Dinh dưỡng) và chức năng Thử chuông, Bật/Tắt linh hoạt.
 
 ---
 
