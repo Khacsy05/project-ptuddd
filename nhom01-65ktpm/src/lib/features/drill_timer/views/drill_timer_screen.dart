@@ -38,10 +38,10 @@ class _DrillTimerScreenState extends State<DrillTimerScreen> {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (_) => DrillSummaryScreen(
-            drill: widget.drill,
+            drill: _timerService.selectedDrill ?? widget.drill,
             durationMinutes: _timerService.actualMinutesTrained > 0
                 ? _timerService.actualMinutesTrained
-                : widget.drill.durationMinutes,
+                : (_timerService.selectedDrill ?? widget.drill).durationMinutes,
             setsCompleted: _timerService.currentSet,
           ),
         ),
@@ -193,6 +193,10 @@ class _DrillTimerScreenState extends State<DrillTimerScreen> {
                       currentSet: _timerService.currentSet,
                       totalSets: _timerService.totalSets,
                     ),
+                    if (_timerService.isIdle) ...[
+                      const SizedBox(height: 16),
+                      _buildQuickAdjustRow(),
+                    ],
                     const Spacer(),
                     TimerControls(
                       status: _timerService.status,
@@ -215,7 +219,63 @@ class _DrillTimerScreenState extends State<DrillTimerScreen> {
     );
   }
 
+  Widget _buildQuickAdjustRow() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _buildAdjustPill(
+          label: '-1 phút',
+          onTap: () => _timerService.adjustDurationMinutes(-1),
+        ),
+        const SizedBox(width: 8),
+        _buildAdjustPill(
+          label: '+1 phút',
+          onTap: () => _timerService.adjustDurationMinutes(1),
+        ),
+        const SizedBox(width: 14),
+        _buildAdjustPill(
+          label: '-1 hiệp',
+          onTap: () => _timerService.adjustSets(-1),
+        ),
+        const SizedBox(width: 8),
+        _buildAdjustPill(
+          label: '+1 hiệp',
+          onTap: () => _timerService.adjustSets(1),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAdjustPill({
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: const Color(0xFF131D2E),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Color(0xFF283856)),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Color(0xFFF8FAFC),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildDrillInfoCard() {
+    final currentDrill = _timerService.selectedDrill ?? widget.drill;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -236,7 +296,7 @@ class _DrillTimerScreenState extends State<DrillTimerScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  widget.drill.category,
+                  currentDrill.category,
                   style: const TextStyle(
                     color: Color(0xFF10B981),
                     fontSize: 12,
@@ -246,7 +306,7 @@ class _DrillTimerScreenState extends State<DrillTimerScreen> {
               ),
               const Spacer(),
               Text(
-                '${widget.drill.durationMinutes} phút • ${widget.drill.sets} hiệp',
+                '${currentDrill.durationMinutes} phút • ${currentDrill.sets} hiệp',
                 style: const TextStyle(
                   color: Color(0xFF94A3B8),
                   fontSize: 13,
@@ -255,10 +315,10 @@ class _DrillTimerScreenState extends State<DrillTimerScreen> {
               ),
             ],
           ),
-          if (widget.drill.description.isNotEmpty) ...[
+          if (currentDrill.description.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(
-              widget.drill.description,
+              currentDrill.description,
               style: const TextStyle(
                 color: Color(0xFFF8FAFC),
                 fontSize: 13,
