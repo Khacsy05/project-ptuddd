@@ -767,12 +767,15 @@ class _JournalFormState extends State<_JournalForm> {
               TextFormField(
                 controller: _review,
                 maxLines: 3,
+                maxLength: 500,
+                textCapitalization: TextCapitalization.sentences,
                 style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
                   labelText: 'Nhận xét sau trận',
                   labelStyle: const TextStyle(color: Color(0xFF94A3B8)),
                   hintText: 'Xử lý bóng, chuyền, sút, tranh chấp...',
                   hintStyle: const TextStyle(color: Color(0xFF475569)),
+                  counterStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 10),
                   filled: true,
                   fillColor: const Color(0xFF0B111E),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF233352))),
