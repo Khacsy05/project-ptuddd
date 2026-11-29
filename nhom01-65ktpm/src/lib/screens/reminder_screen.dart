@@ -43,6 +43,21 @@ class _ReminderScreenState extends State<ReminderScreen> {
     });
   }
 
+  void _toggleAllReminders(bool enable) {
+    setState(() {
+      _reminderService.toggleAllReminders(enable);
+      _reminders = _reminderService.getReminders();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(enable ? 'Đã bật toàn bộ lịch nhắc nhở' : 'Đã tạm dừng toàn bộ lịch nhắc nhở'),
+        backgroundColor: enable ? const Color(0xFF10B981) : const Color(0xFF64748B),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   void _deleteReminder(String id) {
     setState(() {
       _reminderService.deleteReminder(id);
@@ -341,6 +356,43 @@ class _ReminderScreenState extends State<ReminderScreen> {
           'Lập Lịch Nhắc Nhở Ra Sân',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white),
         ),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Tùy chọn nhanh',
+            icon: const Icon(Icons.more_vert, color: Colors.white70),
+            color: const Color(0xFF1E293B),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            onSelected: (value) {
+              if (value == 'enable_all') {
+                _toggleAllReminders(true);
+              } else if (value == 'disable_all') {
+                _toggleAllReminders(false);
+              }
+            },
+            itemBuilder: (ctx) => [
+              const PopupMenuItem(
+                value: 'enable_all',
+                child: Row(
+                  children: [
+                    Icon(Icons.alarm_on, color: Color(0xFF10B981), size: 18),
+                    SizedBox(width: 10),
+                    Text('Bật tất cả lịch nhắc', style: TextStyle(color: Colors.white, fontSize: 13)),
+                  ],
+                ),
+              ),
+              const PopupMenuItem(
+                value: 'disable_all',
+                child: Row(
+                  children: [
+                    Icon(Icons.alarm_off, color: Colors.white54, size: 18),
+                    SizedBox(width: 10),
+                    Text('Tắt tất cả lịch nhắc', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: const Color(0xFF10B981),
@@ -400,67 +452,93 @@ class _ReminderScreenState extends State<ReminderScreen> {
 
   /// Widget thanh lọc danh mục hoạt động cuộn ngang
   Widget _buildCategoryFilterBar() {
+    final activeCount = _reminders.where((r) => r.isEnabled).length;
     return Container(
       color: const Color(0xFF0F172A),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            // Chip "Tất cả"
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FilterChip(
-                label: Text('Tất cả (${_reminders.length})'),
-                avatar: Icon(
-                  Icons.all_inbox_rounded,
-                  size: 16,
-                  color: _selectedCategory == null ? Colors.white : Colors.white54,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 6),
+            child: Row(
+              children: [
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF10B981),
+                    shape: BoxShape.circle,
+                  ),
                 ),
-                selected: _selectedCategory == null,
-                selectedColor: const Color(0xFF10B981).withValues(alpha: 0.8),
-                backgroundColor: const Color(0xFF1E293B),
-                checkmarkColor: Colors.white,
-                labelStyle: TextStyle(
-                  color: _selectedCategory == null ? Colors.white : Colors.white70,
-                  fontSize: 12,
-                  fontWeight: _selectedCategory == null ? FontWeight.bold : FontWeight.normal,
+                const SizedBox(width: 6),
+                Text(
+                  'Đang kích hoạt: $activeCount / ${_reminders.length} lịch hẹn',
+                  style: const TextStyle(color: Colors.white60, fontSize: 11, fontWeight: FontWeight.w500),
                 ),
-                onSelected: (_) => setState(() => _selectedCategory = null),
-              ),
+              ],
             ),
-            // Chip cho từng danh mục
-            ...ReminderCategory.values.map((cat) {
-              final isSelected = _selectedCategory == cat;
-              final count = _reminders.where((r) => r.category == cat).length;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  label: Text('${cat.label} ($count)'),
-                  avatar: Icon(
-                    cat.icon,
-                    size: 16,
-                    color: isSelected ? Colors.white : cat.color,
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                // Chip "Tất cả"
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    label: Text('Tất cả (${_reminders.length})'),
+                    avatar: Icon(
+                      Icons.all_inbox_rounded,
+                      size: 16,
+                      color: _selectedCategory == null ? Colors.white : Colors.white54,
+                    ),
+                    selected: _selectedCategory == null,
+                    selectedColor: const Color(0xFF10B981).withValues(alpha: 0.8),
+                    backgroundColor: const Color(0xFF1E293B),
+                    checkmarkColor: Colors.white,
+                    labelStyle: TextStyle(
+                      color: _selectedCategory == null ? Colors.white : Colors.white70,
+                      fontSize: 12,
+                      fontWeight: _selectedCategory == null ? FontWeight.bold : FontWeight.normal,
+                    ),
+                    onSelected: (_) => setState(() => _selectedCategory = null),
                   ),
-                  selected: isSelected,
-                  selectedColor: cat.color.withValues(alpha: 0.8),
-                  backgroundColor: const Color(0xFF1E293B),
-                  checkmarkColor: Colors.white,
-                  labelStyle: TextStyle(
-                    color: isSelected ? Colors.white : Colors.white70,
-                    fontSize: 12,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  ),
-                  onSelected: (_) {
-                    setState(() {
-                      _selectedCategory = isSelected ? null : cat;
-                    });
-                  },
                 ),
-              );
-            }),
-          ],
-        ),
+                // Chip cho từng danh mục
+                ...ReminderCategory.values.map((cat) {
+                  final isSelected = _selectedCategory == cat;
+                  final count = _reminders.where((r) => r.category == cat).length;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      label: Text('${cat.label} ($count)'),
+                      avatar: Icon(
+                        cat.icon,
+                        size: 16,
+                        color: isSelected ? Colors.white : cat.color,
+                      ),
+                      selected: isSelected,
+                      selectedColor: cat.color.withValues(alpha: 0.8),
+                      backgroundColor: const Color(0xFF1E293B),
+                      checkmarkColor: Colors.white,
+                      labelStyle: TextStyle(
+                        color: isSelected ? Colors.white : Colors.white70,
+                        fontSize: 12,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                      ),
+                      onSelected: (_) {
+                        setState(() {
+                          _selectedCategory = isSelected ? null : cat;
+                        });
+                      },
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
