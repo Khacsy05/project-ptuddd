@@ -88,4 +88,43 @@ class AuthService {
       rethrow;
     }
   }
+
+  /// 6. Đăng nhập bằng Google OAuth
+  Future<bool> signInWithGoogle({String? redirectTo}) async {
+    try {
+      return await _client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: redirectTo ?? 'io.supabase.baller://login-callback',
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// 7. Đăng nhập bằng Apple OAuth
+  Future<bool> signInWithApple({String? redirectTo}) async {
+    try {
+      return await _client.auth.signInWithOAuth(
+        OAuthProvider.apple,
+        redirectTo: redirectTo ?? 'io.supabase.baller://login-callback',
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// 8. Đăng nhập bằng GitHub OAuth
+  Future<bool> signInWithGithub({String? redirectTo}) async {
+    try {
+      return await _client.auth.signInWithOAuth(
+        OAuthProvider.github,
+        redirectTo: redirectTo ?? 'io.supabase.baller://login-callback',
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+    } catch (e) {
+      rethrow;
+    }
+  }
 }
