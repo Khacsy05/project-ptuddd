@@ -299,7 +299,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 ),
                 SizedBox(height: 4),
                 Text(
-                  'Phân hệ 5: Thống kê & Nhắc lịch ra sân (Nguyễn Hồng Thái)',
+                  'Theo dõi chỉ số rèn luyện & phân tích phong độ thi đấu',
                   style: TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
