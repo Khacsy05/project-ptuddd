@@ -616,8 +616,8 @@ class _JournalFormState extends State<_JournalForm> {
       return;
     }
 
-    final goals = int.tryParse(_goals.text.trim()) ?? 0;
-    final assists = int.tryParse(_assists.text.trim()) ?? 0;
+    final goals = _type == 'Trận đấu' ? int.tryParse(_goals.text.trim()) ?? 0 : 0;
+    final assists = _type == 'Trận đấu' ? int.tryParse(_assists.text.trim()) ?? 0 : 0;
 
     setState(() => _saving = true);
     try {
@@ -719,14 +719,30 @@ class _JournalFormState extends State<_JournalForm> {
                 }),
               ),
               const SizedBox(height: 6),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _buildCounterField(_goals, 'Bàn thắng')),
-                  const SizedBox(width: 12),
-                  Expanded(child: _buildCounterField(_assists, 'Kiến tạo')),
-                ],
-              ),
+              if (_type == 'Trận đấu') ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _buildCounterField(_goals, 'Bàn thắng')),
+                    const SizedBox(width: 12),
+                    Expanded(child: _buildCounterField(_assists, 'Kiến tạo')),
+                  ],
+                ),
+              ] else ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0B111E),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF233352)),
+                  ),
+                  child: const Text(
+                    'Thống kê bàn thắng và kiến tạo chỉ áp dụng cho nhật ký trận đấu.',
+                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               TextFormField(
                 controller: _review,
