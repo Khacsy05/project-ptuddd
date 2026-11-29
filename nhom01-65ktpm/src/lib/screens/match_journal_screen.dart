@@ -24,6 +24,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
 
   String _filterType = 'Tất cả'; // Tất cả, Trận đấu, Buổi tập
   String _dateFilter = 'Mọi lúc'; // Mọi lúc, 7 ngày, 30 ngày
+  String _sortMode = 'Ngày mới nhất';
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
   final PageController _pageController = PageController();
@@ -204,6 +205,8 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
                           _buildSlidingTabs(),
                           const SizedBox(height: 8),
                           _buildDateFilter(),
+                          const SizedBox(height: 8),
+                          _buildSortMenu(),
                         ],
                       ),
                     ),
@@ -346,6 +349,26 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
     );
   }
 
+  Widget _buildSortMenu() {
+    return DropdownButtonFormField<String>(
+      initialValue: _sortMode,
+      dropdownColor: const Color(0xFF131D2E),
+      style: const TextStyle(color: Colors.white, fontSize: 13),
+      decoration: const InputDecoration(
+        labelText: 'Sắp xếp trên máy',
+        labelStyle: TextStyle(color: Color(0xFF94A3B8)),
+        isDense: true,
+      ),
+      items: [
+        for (final mode in MatchJournal.sorts)
+          DropdownMenuItem(value: mode, child: Text(mode)),
+      ],
+      onChanged: (value) {
+        if (value != null) setState(() => _sortMode = value);
+      },
+    );
+  }
+
   Widget _buildJournalListView(List<MatchJournal> sourceItems) {
     final cutoff = switch (_dateFilter) {
       '7 ngày' => DateTime.now().subtract(const Duration(days: 7)),
@@ -365,6 +388,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
       }
       return true;
     }).toList();
+    final sorted = MatchJournal.sorted(list, _sortMode);
 
     if (list.isEmpty) {
       final message = _items.isEmpty
@@ -402,8 +426,8 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
       onRefresh: _load,
       child: ListView.builder(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 88),
-        itemCount: list.length,
-        itemBuilder: (_, i) => _card(list[i]),
+        itemCount: sorted.length,
+        itemBuilder: (_, i) => _card(sorted[i]),
       ),
     );
   }
