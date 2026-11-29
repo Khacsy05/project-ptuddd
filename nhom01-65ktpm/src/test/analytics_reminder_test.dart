@@ -132,5 +132,65 @@ void main() {
       expect(toggled.isEnabled, isFalse);
       expect(toggled.id, equals('rem_test_1'));
     });
+
+    test('6. Lọc danh sách lịch nhắc theo ReminderCategory và tính toán thống kê tuần', () {
+      final reminders = [
+        const TrainingReminder(
+          id: '1',
+          title: 'Tập sút',
+          category: ReminderCategory.training,
+          hour: 7,
+          minute: 0,
+          repeatDays: [1, 3],
+        ),
+        const TrainingReminder(
+          id: '2',
+          title: 'Chạy bền',
+          category: ReminderCategory.fitness,
+          hour: 6,
+          minute: 30,
+          repeatDays: [2, 4],
+        ),
+        const TrainingReminder(
+          id: '3',
+          title: 'Giãn cơ hồi phục',
+          category: ReminderCategory.stretching,
+          hour: 20,
+          minute: 0,
+          repeatDays: [1, 2, 3],
+        ),
+      ];
+
+      // Kiểm thử lọc theo danh mục
+      final trainingOnly = reminders.where((r) => r.category == ReminderCategory.training).toList();
+      expect(trainingOnly.length, equals(1));
+      expect(trainingOnly.first.title, equals('Tập sút'));
+
+      final fitnessOnly = reminders.where((r) => r.category == ReminderCategory.fitness).toList();
+      expect(fitnessOnly.length, equals(1));
+      expect(fitnessOnly.first.title, equals('Chạy bền'));
+
+      // Kiểm thử tính toán ngày tập tốt nhất trong tuần
+      final weeklyStats = [
+        WeeklyFitnessStat(dayName: 'T2', date: DateTime(2026, 11, 23), durationMinutes: 45, drillsCount: 2),
+        WeeklyFitnessStat(dayName: 'T3', date: DateTime(2026, 11, 24), durationMinutes: 90, drillsCount: 4),
+        WeeklyFitnessStat(dayName: 'T4', date: DateTime(2026, 11, 25), durationMinutes: 60, drillsCount: 3),
+      ];
+
+      int maxMinutes = 0;
+      String bestDay = '';
+      for (final s in weeklyStats) {
+        if (s.durationMinutes > maxMinutes) {
+          maxMinutes = s.durationMinutes;
+          bestDay = s.dayName;
+        }
+      }
+
+      expect(maxMinutes, equals(90));
+      expect(bestDay, equals('T3'));
+
+      final totalMinutes = weeklyStats.fold<int>(0, (acc, e) => acc + e.durationMinutes);
+      expect(totalMinutes, equals(195));
+    });
   });
 }
