@@ -123,21 +123,6 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
         ? 0.0
         : _items.fold(0.0, (sum, item) => sum + item.rating) / totalMatches;
 
-    // Lọc theo loại và từ khóa tìm kiếm
-    final filteredItems = _items.where((item) {
-      if (_filterType != 'Tất cả' && item.matchType != _filterType) {
-        return false;
-      }
-      if (_searchQuery.trim().isNotEmpty) {
-        final q = _searchQuery.toLowerCase();
-        final matchReview = (item.reviewContent ?? '').toLowerCase().contains(q);
-        final matchType = item.matchType.toLowerCase().contains(q);
-        final matchDate = item.dateLabel.contains(q);
-        return matchReview || matchType || matchDate;
-      }
-      return true;
-    }).toList();
-
     return Scaffold(
       backgroundColor: const Color(0xFF0A0E17),
       appBar: AppBar(
@@ -215,15 +200,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              _buildFilterChip('Tất cả'),
-                              const SizedBox(width: 8),
-                              _buildFilterChip('Trận đấu'),
-                              const SizedBox(width: 8),
-                              _buildFilterChip('Buổi tập'),
-                            ],
-                          ),
+                          _buildSlidingTabs(),
                         ],
                       ),
                     ),
@@ -266,41 +243,71 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
     );
   }
 
-  Widget _buildFilterChip(String label) {
-    final selected = _filterType == label;
-    return Expanded(
-      child: InkWell(
-        onTap: () {
-          setState(() {
-            _filterType = label;
-          });
-          final index = _tabs.indexOf(label);
-          if (index != -1) {
-            _pageController.animateToPage(
-              index,
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeInOut,
-            );
-          }
+  Widget _buildSlidingTabs() {
+    return Container(
+      height: 40,
+      decoration: BoxDecoration(
+        color: const Color(0xFF131D2E),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF283856)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final tabWidth = constraints.maxWidth / _tabs.length;
+          return AnimatedBuilder(
+            animation: _pageController,
+            builder: (context, _) {
+              final raw = _pageController.hasClients
+                  ? (_pageController.page ?? _tabs.indexOf(_filterType).toDouble())
+                  : _tabs.indexOf(_filterType).toDouble();
+              final page = raw.clamp(0.0, (_tabs.length - 1).toDouble());
+              final active = page.round().clamp(0, _tabs.length - 1);
+              return Stack(
+                children: [
+                  Positioned(
+                    left: page * tabWidth,
+                    width: tabWidth,
+                    top: 2,
+                    bottom: 2,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      for (var i = 0; i < _tabs.length; i++)
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              _pageController.animateToPage(
+                                i,
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeInOut,
+                              );
+                            },
+                            child: Center(
+                              child: Text(
+                                _tabs[i],
+                                style: TextStyle(
+                                  color: i == active ? Colors.black : const Color(0xFF94A3B8),
+                                  fontWeight: i == active ? FontWeight.w900 : FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          );
         },
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? const Color(0xFF10B981) : const Color(0xFF131D2E),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: selected ? const Color(0xFF10B981) : const Color(0xFF283856)),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? Colors.black : const Color(0xFF94A3B8),
-              fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
-              fontSize: 12,
-            ),
-          ),
-        ),
       ),
     );
   }
