@@ -526,6 +526,7 @@ class _JournalFormState extends State<_JournalForm> {
   late final TextEditingController _goals;
   late final TextEditingController _assists;
   late final TextEditingController _review;
+  String? _dateError;
   String? _imageUrl;
   XFile? _picked;
   bool _saving = false;
@@ -558,7 +559,12 @@ class _JournalFormState extends State<_JournalForm> {
       firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 1)),
     );
-    if (picked != null) setState(() => _date = picked);
+    if (picked != null) {
+      setState(() {
+        _date = picked;
+        _dateError = null;
+      });
+    }
   }
 
   Future<void> _pickImage(ImageSource source) async {
@@ -595,6 +601,10 @@ class _JournalFormState extends State<_JournalForm> {
   }
 
   Future<void> _save() async {
+    if (_date.isAfter(DateTime.now())) {
+      setState(() => _dateError = 'Ngày nhật ký không được ở tương lai.');
+      return;
+    }
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -687,6 +697,17 @@ class _JournalFormState extends State<_JournalForm> {
                 trailing: const Icon(Icons.calendar_today, color: Color(0xFF38BDF8)),
                 onTap: _pickDate,
               ),
+              if (_dateError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      _dateError!,
+                      style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12),
+                    ),
+                  ),
+                ),
               const Text('Phong độ', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
               Row(
                 children: List.generate(5, (i) {
