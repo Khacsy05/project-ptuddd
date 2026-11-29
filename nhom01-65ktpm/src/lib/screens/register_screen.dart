@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/auth_service.dart';
+import 'dashboard_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -12,6 +14,7 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final AuthService _authService = AuthService();
+  StreamSubscription<AuthState>? _authSubscription;
 
   final _fullNameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -40,12 +43,92 @@ class _RegisterScreenState extends State<RegisterScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    // Lắng nghe tự động đăng nhập khi hoàn thành OAuth chuyển hướng về
+    _authSubscription = _authService.onAuthStateChange.listen((data) {
+      if (!mounted) return;
+      if (data.event == AuthChangeEvent.signedIn && data.session != null) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (context) => const DashboardScreen()),
+          (route) => false,
+        );
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _authSubscription?.cancel();
     _fullNameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
+  }
+
+  // Xử lý Đăng nhập / Đăng ký nhanh qua OAuth (Google, Apple, GitHub)
+  void _handleOAuthLogin(String provider) async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      bool initiated = false;
+      if (provider == 'Google') {
+        initiated = await _authService.signInWithGoogle();
+      } else if (provider == 'Apple') {
+        initiated = await _authService.signInWithApple();
+      } else if (provider == 'GitHub') {
+        initiated = await _authService.signInWithGithub();
+      }
+
+      if (!mounted) return;
+      if (initiated) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text('Đang mở trang xác thực $provider...')),
+              ],
+            ),
+            backgroundColor: const Color(0xFF10B981),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.error_outline, color: Colors.white),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Lỗi đăng nhập qua $provider: $e')),
+            ],
+          ),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   // Tính toán độ mạnh mật khẩu (1 đến 4 điểm)
@@ -631,6 +714,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                   ),
                           ),
                         ),
+                        // Hàng nút đăng nhập / đăng ký qua Mạng xã hội
+                        _buildSocialLoginSection(),
                       ],
                     ),
                   ),
@@ -663,6 +748,107 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  // Khung các nút Đăng nhập / Đăng ký qua Mạng xã hội
+  Widget _buildSocialLoginSection() {
+    return Column(
+      children: [
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(
+              child: Divider(
+                color: Colors.white.withValues(alpha: 0.15),
+                thickness: 1,
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12.0),
+              child: Text(
+                'HOẶC TIẾP TỤC VỚI',
+                style: TextStyle(
+                  color: Color(0xFF94A3B8),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Divider(
+                color: Colors.white.withValues(alpha: 0.15),
+                thickness: 1,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            // Nút Google
+            _buildSocialButton(
+              label: 'Google',
+              icon: Icons.g_mobiledata_rounded,
+              iconColor: Colors.redAccent,
+              onTap: () => _handleOAuthLogin('Google'),
+            ),
+            const SizedBox(width: 8),
+            // Nút Apple
+            _buildSocialButton(
+              label: 'Apple',
+              icon: Icons.apple,
+              iconColor: Colors.white,
+              onTap: () => _handleOAuthLogin('Apple'),
+            ),
+            const SizedBox(width: 8),
+            // Nút GitHub
+            _buildSocialButton(
+              label: 'GitHub',
+              icon: Icons.code,
+              iconColor: const Color(0xFF10B981),
+              onTap: () => _handleOAuthLogin('GitHub'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSocialButton({
+    required String label,
+    required IconData icon,
+    required Color iconColor,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: OutlinedButton(
+        onPressed: _isLoading ? null : onTap,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: const Color(0xFF0F172A),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: iconColor, size: 20),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -23,8 +23,14 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
   String? _error;
 
   String _filterType = 'Tất cả'; // Tất cả, Trận đấu, Buổi tập
+  String _dateFilter = 'Mọi lúc'; // Mọi lúc, 7 ngày, 30 ngày
+  String _sortMode = 'Ngày mới nhất';
+  int? _ratingFilter;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
+  final PageController _pageController = PageController();
+
+  static const List<String> _tabs = ['Tất cả', 'Trận đấu', 'Buổi tập'];
 
   @override
   void initState() {
@@ -35,6 +41,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _pageController.dispose();
     super.dispose();
   }
 
@@ -119,21 +126,6 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
         ? 0.0
         : _items.fold(0.0, (sum, item) => sum + item.rating) / totalMatches;
 
-    // Lọc theo loại và từ khóa tìm kiếm
-    final filteredItems = _items.where((item) {
-      if (_filterType != 'Tất cả' && item.matchType != _filterType) {
-        return false;
-      }
-      if (_searchQuery.trim().isNotEmpty) {
-        final q = _searchQuery.toLowerCase();
-        final matchReview = (item.reviewContent ?? '').toLowerCase().contains(q);
-        final matchType = item.matchType.toLowerCase().contains(q);
-        final matchDate = item.dateLabel.contains(q);
-        return matchReview || matchType || matchDate;
-      }
-      return true;
-    }).toList();
-
     return Scaffold(
       backgroundColor: const Color(0xFF0A0E17),
       appBar: AppBar(
@@ -211,40 +203,31 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              _buildFilterChip('Tất cả'),
-                              const SizedBox(width: 8),
-                              _buildFilterChip('Trận đấu'),
-                              const SizedBox(width: 8),
-                              _buildFilterChip('Buổi tập'),
-                            ],
-                          ),
+                          _buildSlidingTabs(),
+                          const SizedBox(height: 8),
+                          _buildDateFilter(),
+                          const SizedBox(height: 8),
+                          _buildSortMenu(),
                         ],
                       ),
                     ),
                     const SizedBox(height: 10),
 
-                    // 3. Danh sách nhật ký
+                    // 3. PageView với hiệu ứng trượt mượt mà giữa các tab lọc
                     Expanded(
-                      child: filteredItems.isEmpty
-                          ? Center(
-                              child: Text(
-                                _items.isEmpty
-                                    ? 'Chưa có nhật ký.\nGhi lại phong độ sau trận hoặc buổi tập.'
-                                    : 'Không tìm thấy nhật ký phù hợp.',
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: Color(0xFF94A3B8)),
-                              ),
-                            )
-                          : RefreshIndicator(
-                              onRefresh: _load,
-                              child: ListView.builder(
-                                padding: const EdgeInsets.fromLTRB(14, 0, 14, 88),
-                                itemCount: filteredItems.length,
-                                itemBuilder: (_, i) => _card(filteredItems[i]),
-                              ),
-                            ),
+                      child: PageView(
+                        controller: _pageController,
+                        onPageChanged: (index) {
+                          setState(() {
+                            _filterType = _tabs[index];
+                          });
+                        },
+                        children: [
+                          _buildJournalListView(_items), // Tất cả
+                          _buildJournalListView(_items.where((i) => i.matchType == 'Trận đấu').toList()), // Trận đấu
+                          _buildJournalListView(_items.where((i) => i.matchType == 'Buổi tập').toList()), // Buổi tập
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -267,29 +250,228 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
     );
   }
 
-  Widget _buildFilterChip(String label) {
-    final selected = _filterType == label;
-    return Expanded(
-      child: InkWell(
-        onTap: () => setState(() => _filterType = label),
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? const Color(0xFF10B981) : const Color(0xFF131D2E),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: selected ? const Color(0xFF10B981) : const Color(0xFF283856)),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? Colors.black : const Color(0xFF94A3B8),
-              fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
-              fontSize: 12,
+  Widget _buildSlidingTabs() {
+    return Container(
+      height: 40,
+      decoration: BoxDecoration(
+        color: const Color(0xFF131D2E),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF283856)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final tabWidth = constraints.maxWidth / _tabs.length;
+          return AnimatedBuilder(
+            animation: _pageController,
+            builder: (context, _) {
+              final raw = _pageController.hasClients
+                  ? (_pageController.page ?? _tabs.indexOf(_filterType).toDouble())
+                  : _tabs.indexOf(_filterType).toDouble();
+              final page = raw.clamp(0.0, (_tabs.length - 1).toDouble());
+              final active = page.round().clamp(0, _tabs.length - 1);
+              return Stack(
+                children: [
+                  Positioned(
+                    left: page * tabWidth,
+                    width: tabWidth,
+                    top: 2,
+                    bottom: 2,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      for (var i = 0; i < _tabs.length; i++)
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              _pageController.animateToPage(
+                                i,
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeInOut,
+                              );
+                            },
+                            child: Center(
+                              child: Text(
+                                _tabs[i],
+                                style: TextStyle(
+                                  color: i == active ? Colors.black : const Color(0xFF94A3B8),
+                                  fontWeight: i == active ? FontWeight.w900 : FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildDateFilter() {
+    return Row(
+      children: [
+        const Icon(Icons.calendar_month, size: 16, color: Color(0xFF94A3B8)),
+        const SizedBox(width: 8),
+        const Text('Thời gian:', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+        const SizedBox(width: 8),
+        for (final option in ['Mọi lúc', '7 ngày', '30 ngày']) ...[
+          if (option != 'Mọi lúc') const SizedBox(width: 6),
+          ChoiceChip(
+            label: Text(option),
+            selected: _dateFilter == option,
+            showCheckmark: false,
+            visualDensity: VisualDensity.compact,
+            selectedColor: const Color(0xFF10B981),
+            backgroundColor: const Color(0xFF131D2E),
+            side: BorderSide(
+              color: _dateFilter == option ? const Color(0xFF10B981) : const Color(0xFF283856),
             ),
+            labelStyle: TextStyle(
+              color: _dateFilter == option ? Colors.black : const Color(0xFF94A3B8),
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+            onSelected: (_) => setState(() => _dateFilter = option),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSortMenu() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButtonFormField<String>(
+          initialValue: _sortMode,
+          dropdownColor: const Color(0xFF131D2E),
+          style: const TextStyle(color: Colors.white, fontSize: 13),
+          decoration: const InputDecoration(
+            labelText: 'Sắp xếp trên máy',
+            labelStyle: TextStyle(color: Color(0xFF94A3B8)),
+            isDense: true,
+          ),
+          items: [
+            for (final mode in MatchJournal.sorts)
+              DropdownMenuItem(value: mode, child: Text(mode)),
+          ],
+          onChanged: (value) {
+            if (value != null) setState(() => _sortMode = value);
+          },
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          children: [
+            ChoiceChip(
+              label: const Text('Mọi sao'),
+              selected: _ratingFilter == null,
+              showCheckmark: false,
+              visualDensity: VisualDensity.compact,
+              selectedColor: const Color(0xFF10B981),
+              backgroundColor: const Color(0xFF131D2E),
+              labelStyle: TextStyle(
+                color: _ratingFilter == null ? Colors.black : const Color(0xFF94A3B8),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+              onSelected: (_) => setState(() => _ratingFilter = null),
+            ),
+            for (var rating = 1; rating <= 5; rating++)
+              ChoiceChip(
+                label: Text('$rating sao'),
+                selected: _ratingFilter == rating,
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                selectedColor: const Color(0xFFF59E0B),
+                backgroundColor: const Color(0xFF131D2E),
+                labelStyle: TextStyle(
+                  color: _ratingFilter == rating ? Colors.black : const Color(0xFF94A3B8),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+                onSelected: (_) => setState(() => _ratingFilter = rating),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildJournalListView(List<MatchJournal> sourceItems) {
+    final cutoff = switch (_dateFilter) {
+      '7 ngày' => DateTime.now().subtract(const Duration(days: 7)),
+      '30 ngày' => DateTime.now().subtract(const Duration(days: 30)),
+      _ => null,
+    };
+    final list = sourceItems.where((item) {
+      if (_ratingFilter != null && item.rating != _ratingFilter) {
+        return false;
+      }
+      if (cutoff != null && item.date.isBefore(DateTime(cutoff.year, cutoff.month, cutoff.day))) {
+        return false;
+      }
+      if (_searchQuery.trim().isNotEmpty) {
+        final q = _searchQuery.toLowerCase();
+        final matchReview = (item.reviewContent ?? '').toLowerCase().contains(q);
+        final matchType = item.matchType.toLowerCase().contains(q);
+        final matchDate = item.dateLabel.contains(q);
+        return matchReview || matchType || matchDate;
+      }
+      return true;
+    }).toList();
+    final sorted = MatchJournal.sorted(list, _sortMode);
+
+    if (list.isEmpty) {
+      final message = _items.isEmpty
+          ? 'Chưa có nhật ký.\nGhi lại phong độ sau trận hoặc buổi tập.'
+          : _dateFilter != 'Mọi lúc' && sourceItems.isEmpty
+              ? 'Không có nhật ký trong khoảng $_dateFilter.'
+              : 'Không tìm thấy nhật ký phù hợp.';
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.event_note, size: 38, color: Color(0xFF64748B)),
+              const SizedBox(height: 10),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFF94A3B8)),
+              ),
+              if (_dateFilter != 'Mọi lúc' && sourceItems.isEmpty) ...[
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => setState(() => _dateFilter = 'Mọi lúc'),
+                  child: const Text('Xem toàn bộ nhật ký'),
+                ),
+              ],
+            ],
           ),
         ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 88),
+        itemCount: sorted.length,
+        itemBuilder: (_, i) => _card(sorted[i]),
       ),
     );
   }
@@ -432,9 +614,13 @@ class _JournalFormState extends State<_JournalForm> {
   late final TextEditingController _goals;
   late final TextEditingController _assists;
   late final TextEditingController _review;
+  String? _dateError;
   String? _imageUrl;
   XFile? _picked;
   bool _saving = false;
+  bool _hasUnsavedChanges = false;
+  bool _saved = false;
+  bool _allowPop = false;
 
   @override
   void initState() {
@@ -447,6 +633,41 @@ class _JournalFormState extends State<_JournalForm> {
     _assists = TextEditingController(text: '${e?.assists ?? 0}');
     _review = TextEditingController(text: e?.reviewContent ?? '');
     _imageUrl = e?.imageUrl;
+    _goals.addListener(_markChanged);
+    _assists.addListener(_markChanged);
+    _review.addListener(_markChanged);
+  }
+
+  void _markChanged() {
+    if (!_hasUnsavedChanges && mounted) {
+      setState(() => _hasUnsavedChanges = true);
+    }
+  }
+
+  Future<bool> _confirmDiscard() async {
+    if (!_hasUnsavedChanges || _saved) return true;
+    return await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: const Color(0xFF162032),
+            title: const Text('Bỏ thay đổi chưa lưu?', style: TextStyle(color: Colors.white)),
+            content: const Text(
+              'Thông tin bạn vừa nhập sẽ bị mất nếu thoát form.',
+              style: TextStyle(color: Color(0xFF94A3B8)),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Ở lại'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Bỏ thay đổi', style: TextStyle(color: Color(0xFFEF4444))),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   @override
@@ -464,12 +685,39 @@ class _JournalFormState extends State<_JournalForm> {
       firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 1)),
     );
-    if (picked != null) setState(() => _date = picked);
+      if (picked != null) {
+        setState(() {
+          _date = picked;
+          _dateError = null;
+          _hasUnsavedChanges = true;
+        });
+      }
   }
 
   Future<void> _pickImage(ImageSource source) async {
-    final file = await ImagePicker().pickImage(source: source, maxWidth: 1280, imageQuality: 75);
-    if (file != null) setState(() => _picked = file);
+    try {
+      final ImagePicker picker = ImagePicker();
+      final XFile? file = await picker.pickImage(
+        source: source,
+        maxWidth: 1280,
+        maxHeight: 1280,
+        imageQuality: 75,
+      );
+      if (file != null) {
+        setState(() {
+          _picked = file;
+          _hasUnsavedChanges = true;
+        });
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Không thể mở máy ảnh/thư viện: $e'),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
+    }
   }
 
   void _adjustCounter(TextEditingController controller, int delta) {
@@ -481,6 +729,10 @@ class _JournalFormState extends State<_JournalForm> {
   }
 
   Future<void> _save() async {
+    if (_date.isAfter(DateTime.now())) {
+      setState(() => _dateError = 'Ngày nhật ký không được ở tương lai.');
+      return;
+    }
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -492,8 +744,8 @@ class _JournalFormState extends State<_JournalForm> {
       return;
     }
 
-    final goals = int.tryParse(_goals.text.trim()) ?? 0;
-    final assists = int.tryParse(_assists.text.trim()) ?? 0;
+    final goals = _type == 'Trận đấu' ? int.tryParse(_goals.text.trim()) ?? 0 : 0;
+    final assists = _type == 'Trận đấu' ? int.tryParse(_assists.text.trim()) ?? 0 : 0;
 
     setState(() => _saving = true);
     try {
@@ -519,6 +771,7 @@ class _JournalFormState extends State<_JournalForm> {
         imageUrl: url,
       ));
       if (!mounted) return;
+      _saved = true;
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -531,9 +784,20 @@ class _JournalFormState extends State<_JournalForm> {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, bottom + 20),
-      child: SingleChildScrollView(
+    return PopScope(
+      canPop: !_hasUnsavedChanges || _saved || _allowPop,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop || _saved || _allowPop) return;
+        final discard = await _confirmDiscard();
+        if (!mounted) return;
+        if (discard) {
+          setState(() => _allowPop = true);
+          Navigator.of(this.context).pop(false);
+        }
+      },
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 16, 20, bottom + 20),
+        child: SingleChildScrollView(
         child: Form(
           key: _formKey,
           child: Column(
@@ -557,7 +821,10 @@ class _JournalFormState extends State<_JournalForm> {
                           label: Center(child: Text(t)),
                           selected: _type == t,
                           selectedColor: const Color(0xFF10B981),
-                          onSelected: (_) => setState(() => _type = t),
+                          onSelected: (_) => setState(() {
+                            _type = t;
+                            _hasUnsavedChanges = true;
+                          }),
                         ),
                       ),
                     ),
@@ -573,35 +840,68 @@ class _JournalFormState extends State<_JournalForm> {
                 trailing: const Icon(Icons.calendar_today, color: Color(0xFF38BDF8)),
                 onTap: _pickDate,
               ),
+              if (_dateError != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      _dateError!,
+                      style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12),
+                    ),
+                  ),
+                ),
               const Text('Phong độ', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
               Row(
                 children: List.generate(5, (i) {
                   final n = i + 1;
                   return IconButton(
-                    onPressed: () => setState(() => _rating = n),
+                    onPressed: () => setState(() {
+                      _rating = n;
+                      _hasUnsavedChanges = true;
+                    }),
                     icon: Icon(n <= _rating ? Icons.star : Icons.star_border, color: const Color(0xFFF59E0B)),
                   );
                 }),
               ),
               const SizedBox(height: 6),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _buildCounterField(_goals, 'Bàn thắng')),
-                  const SizedBox(width: 12),
-                  Expanded(child: _buildCounterField(_assists, 'Kiến tạo')),
-                ],
-              ),
+              if (_type == 'Trận đấu') ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _buildCounterField(_goals, 'Bàn thắng')),
+                    const SizedBox(width: 12),
+                    Expanded(child: _buildCounterField(_assists, 'Kiến tạo')),
+                  ],
+                ),
+              ] else ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0B111E),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF233352)),
+                  ),
+                  child: const Text(
+                    'Thống kê bàn thắng và kiến tạo chỉ áp dụng cho nhật ký trận đấu.',
+                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                  ),
+                ),
+              ],
               const SizedBox(height: 14),
               TextFormField(
                 controller: _review,
                 maxLines: 3,
+                maxLength: 500,
+                textCapitalization: TextCapitalization.sentences,
                 style: const TextStyle(color: Colors.white),
                 decoration: InputDecoration(
                   labelText: 'Nhận xét sau trận',
                   labelStyle: const TextStyle(color: Color(0xFF94A3B8)),
                   hintText: 'Xử lý bóng, chuyền, sút, tranh chấp...',
                   hintStyle: const TextStyle(color: Color(0xFF475569)),
+                  counterStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 10),
                   filled: true,
                   fillColor: const Color(0xFF0B111E),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF233352))),
@@ -644,6 +944,7 @@ class _JournalFormState extends State<_JournalForm> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
