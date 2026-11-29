@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/auth_service.dart';
@@ -20,6 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   final AuthService _authService = AuthService();
   final ProfileService _profileService = ProfileService();
+  StreamSubscription<AuthState>? _authSubscription;
 
   bool _obscurePassword = true;
   bool _rememberMe = false;
@@ -34,6 +36,20 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     _checkSupabaseConnection();
+    _listenToAuthChanges();
+  }
+
+  // Tự động lắng nghe phản hồi OAuth khi quay lại ứng dụng
+  void _listenToAuthChanges() {
+    _authSubscription = _authService.onAuthStateChange.listen((data) {
+      if (!mounted) return;
+      if (data.event == AuthChangeEvent.signedIn && data.session != null) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const DashboardScreen()),
+        );
+      }
+    });
   }
 
   // Hàm kiểm tra kết nối qua ProfileService
@@ -67,9 +83,73 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    _authSubscription?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  // Xử lý Đăng nhập qua OAuth (Google, Apple, GitHub)
+  void _handleOAuthLogin(String provider) async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      bool initiated = false;
+      if (provider == 'Google') {
+        initiated = await _authService.signInWithGoogle();
+      } else if (provider == 'Apple') {
+        initiated = await _authService.signInWithApple();
+      } else if (provider == 'GitHub') {
+        initiated = await _authService.signInWithGithub();
+      }
+
+      if (!mounted) return;
+      if (initiated) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(
+              children: [
+                const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                ),
+                const SizedBox(width: 10),
+                Expanded(child: Text('Đang mở trang xác thực $provider...')),
+              ],
+            ),
+            backgroundColor: const Color(0xFF10B981),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.error_outline, color: Colors.white),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Lỗi đăng nhập qua $provider: $e')),
+            ],
+          ),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 
   // Xử lý Đăng nhập qua AuthService
@@ -516,6 +596,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                           ),
                         ),
+                        // Hàng nút đăng nhập qua Mạng xã hội (Google, Apple, GitHub)
+                        _buildSocialLoginSection(),
                       ],
                     ),
                   ),
@@ -555,6 +637,107 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  // Khung các nút Đăng nhập qua Mạng xã hội
+  Widget _buildSocialLoginSection() {
+    return Column(
+      children: [
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(
+              child: Divider(
+                color: Colors.white.withValues(alpha: 0.15),
+                thickness: 1,
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12.0),
+              child: Text(
+                'HOẶC TIẾP TỤC VỚI',
+                style: TextStyle(
+                  color: Color(0xFF94A3B8),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+            Expanded(
+              child: Divider(
+                color: Colors.white.withValues(alpha: 0.15),
+                thickness: 1,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            // Nút Google
+            _buildSocialButton(
+              label: 'Google',
+              icon: Icons.g_mobiledata_rounded,
+              iconColor: Colors.redAccent,
+              onTap: () => _handleOAuthLogin('Google'),
+            ),
+            const SizedBox(width: 8),
+            // Nút Apple
+            _buildSocialButton(
+              label: 'Apple',
+              icon: Icons.apple,
+              iconColor: Colors.white,
+              onTap: () => _handleOAuthLogin('Apple'),
+            ),
+            const SizedBox(width: 8),
+            // Nút GitHub
+            _buildSocialButton(
+              label: 'GitHub',
+              icon: Icons.code,
+              iconColor: const Color(0xFF10B981),
+              onTap: () => _handleOAuthLogin('GitHub'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSocialButton({
+    required String label,
+    required IconData icon,
+    required Color iconColor,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: OutlinedButton(
+        onPressed: _isLoading ? null : onTap,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: const Color(0xFF0F172A),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: iconColor, size: 20),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ),
     );
