@@ -77,6 +77,24 @@ class DrillTimerService extends ChangeNotifier {
     notifyListeners();
   }
 
+  void adjustDurationMinutes(int deltaMinutes) {
+    if (_selectedDrill == null || _status != DrillTimerStatus.idle) return;
+    final nextMinutes =
+        (_selectedDrill!.durationMinutes + deltaMinutes).clamp(1, 90);
+    _selectedDrill = _selectedDrill!.copyWith(
+      durationSeconds: nextMinutes * 60,
+    );
+    _remainingSeconds = _selectedDrill!.durationSeconds;
+    notifyListeners();
+  }
+
+  void adjustSets(int deltaSets) {
+    if (_selectedDrill == null || _status != DrillTimerStatus.idle) return;
+    final nextSets = (_selectedDrill!.sets + deltaSets).clamp(1, 15);
+    _selectedDrill = _selectedDrill!.copyWith(sets: nextSets);
+    notifyListeners();
+  }
+
   void start() {
     if (_selectedDrill == null) return;
     if (_status == DrillTimerStatus.running) return;
