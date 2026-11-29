@@ -20,7 +20,7 @@
 | 2 | **Nguyễn Minh Đức** | Thành viên | **Supabase Backend & Hồ sơ Cầu thủ (Baller Profile):** Thiết kế database Supabase, Auth (Đăng nhập/Đăng ký), thông tin cầu thủ (vị trí, chân thuận, số áo). |
 | 3 | **Bùi Đức Hiệp** | Thành viên | **Bộ đếm Phiên tập Huấn luyện (Drill Timer & Cloud Log):** Đồng hồ bấm giờ drill bài tập, tạm dừng/chuyển hiệp, tự động lưu lịch sử tập luyện lên Cloud. |
 | 4 | **Hà Văn Phong** | Thành viên | **Nhật ký Trận đấu & Buổi tập (Match Journal & Storage):** Đánh giá phong độ, số bàn thắng/kiến tạo, nhận xét sau trận, upload ảnh lên Supabase Storage. |
-| 5 | **Nguyễn Hồng Thái** | Thành viên | **Thống kê Phong độ & Nhắc lịch ra sân (Analytics):** Biểu đồ thể lực, Heatmap kỷ luật tháng, tổng thời gian tập và lập lịch thông báo (`flutter_local_notifications`). |
+| 5 | **Nguyễn Hồng Thái** | Thành viên | **Thống kê Phong độ & Nhắc lịch ra sân (Analytics & Reminders):** Biểu đồ thể lực chuyển đổi (Phút/Bài), Heatmap kỷ luật tháng với hộp thoại chọn Tháng/Năm, Thẻ tóm tắt & tiến độ mục tiêu tuần, lập lịch nhắc nhở kèm bộ lọc hoạt động và menu thao tác nhanh. |
 
 Chi tiết hơn xem tại: [danhsachnhom.md](./danhsachnhom.md)
 
