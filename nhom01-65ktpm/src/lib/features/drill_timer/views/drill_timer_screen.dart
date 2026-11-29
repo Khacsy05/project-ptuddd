@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/drill_item.dart';
 import '../services/drill_timer_service.dart';
 import '../widgets/timer_controls.dart';
@@ -24,6 +25,15 @@ class _DrillTimerScreenState extends State<DrillTimerScreen> {
     super.initState();
     _timerService = DrillTimerService();
     _timerService.selectDrill(widget.drill);
+    _timerService.onSetCompleted = () {
+      HapticFeedback.heavyImpact();
+    };
+    _timerService.onRestCompleted = () {
+      HapticFeedback.mediumImpact();
+    };
+    _timerService.onSessionCompleted = () {
+      HapticFeedback.vibrate();
+    };
   }
 
   @override

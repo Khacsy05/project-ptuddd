@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/drill_item.dart';
 import '../models/drill_presets.dart';
+import 'drill_timer_screen.dart';
 
 class DrillListScreen extends StatefulWidget {
   final ValueChanged<DrillItem>? onSelectDrill;
@@ -168,10 +169,9 @@ class _DrillListScreenState extends State<DrillListScreen> {
           if (widget.onSelectDrill != null) {
             widget.onSelectDrill!(drill);
           } else {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Đã chọn bài tập: ${drill.title}'),
-                backgroundColor: const Color(0xFF10B981),
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => DrillTimerScreen(drill: drill),
               ),
             );
           }
