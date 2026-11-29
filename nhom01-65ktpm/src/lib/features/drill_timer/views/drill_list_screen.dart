@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/drill_item.dart';
 import '../models/drill_presets.dart';
+import 'drill_history_screen.dart';
 import 'drill_timer_screen.dart';
 
 class DrillListScreen extends StatefulWidget {
@@ -88,7 +89,14 @@ class _DrillListScreenState extends State<DrillListScreen> {
         actions: [
           IconButton(
             tooltip: 'Lịch sử tập luyện',
-            onPressed: widget.onOpenHistory,
+            onPressed: widget.onOpenHistory ??
+                () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const DrillHistoryScreen(),
+                    ),
+                  );
+                },
             icon: const Icon(
               Icons.history_rounded,
               color: Color(0xFF10B981),
