@@ -25,7 +25,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
   String _filterType = 'Tất cả'; // Tất cả, Trận đấu, Buổi tập
   String _dateFilter = 'Mọi lúc'; // Mọi lúc, 7 ngày, 30 ngày
   String _sortMode = 'Ngày mới nhất';
-  bool _needsReviewOnly = false;
+  int? _ratingFilter;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
   final PageController _pageController = PageController();
@@ -371,16 +371,40 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
             if (value != null) setState(() => _sortMode = value);
           },
         ),
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          dense: true,
-          title: const Text(
-            'Chỉ xem nhật ký cần xem lại (1–2 sao)',
-            style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 12),
-          ),
-          value: _needsReviewOnly,
-          activeThumbColor: const Color(0xFF10B981),
-          onChanged: (value) => setState(() => _needsReviewOnly = value),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          children: [
+            ChoiceChip(
+              label: const Text('Mọi sao'),
+              selected: _ratingFilter == null,
+              showCheckmark: false,
+              visualDensity: VisualDensity.compact,
+              selectedColor: const Color(0xFF10B981),
+              backgroundColor: const Color(0xFF131D2E),
+              labelStyle: TextStyle(
+                color: _ratingFilter == null ? Colors.black : const Color(0xFF94A3B8),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+              onSelected: (_) => setState(() => _ratingFilter = null),
+            ),
+            for (var rating = 1; rating <= 5; rating++)
+              ChoiceChip(
+                label: Text('$rating sao'),
+                selected: _ratingFilter == rating,
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                selectedColor: const Color(0xFFF59E0B),
+                backgroundColor: const Color(0xFF131D2E),
+                labelStyle: TextStyle(
+                  color: _ratingFilter == rating ? Colors.black : const Color(0xFF94A3B8),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+                onSelected: (_) => setState(() => _ratingFilter = rating),
+              ),
+          ],
         ),
       ],
     );
@@ -393,7 +417,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
       _ => null,
     };
     final list = sourceItems.where((item) {
-      if (_needsReviewOnly && !item.needsReview) {
+      if (_ratingFilter != null && item.rating != _ratingFilter) {
         return false;
       }
       if (cutoff != null && item.date.isBefore(DateTime(cutoff.year, cutoff.month, cutoff.day))) {
