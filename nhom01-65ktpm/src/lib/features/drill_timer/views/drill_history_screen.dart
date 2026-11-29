@@ -48,6 +48,34 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
     }
   }
 
+  Future<void> _deleteSession(DrillSession session) async {
+    if (session.id == null) return;
+    try {
+      await _cloudService.deleteSession(session.id!);
+      if (!mounted) return;
+      setState(() {
+        _sessions.removeWhere((item) => item.id == session.id);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đã xóa phiên tập khỏi lịch sử.'),
+          backgroundColor: Color(0xFF10B981),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Không thể xóa: ${e.toString()}'),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
+    }
+  }
+
+  int get _totalMinutes =>
+      _sessions.fold<int>(0, (sum, item) => sum + item.durationMinutes);
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -83,16 +111,76 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
               onRefresh: _loadSessions,
               child: _sessions.isEmpty
                   ? _buildEmptyState()
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _sessions.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final session = _sessions[index];
-                        return _buildSessionCard(session);
-                      },
+                  : Column(
+                      children: [
+                        _buildSummaryHeader(),
+                        Expanded(
+                          child: ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                            itemCount: _sessions.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 12),
+                            itemBuilder: (context, index) {
+                              final session = _sessions[index];
+                              return _buildSessionCard(session);
+                            },
+                          ),
+                        ),
+                      ],
                     ),
             ),
+    );
+  }
+
+  Widget _buildSummaryHeader() {
+    return Container(
+      margin: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF161F30),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF10B981).withOpacity(0.4)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          Column(
+            children: [
+              Text(
+                '${_sessions.length}',
+                style: const TextStyle(
+                  color: Color(0xFF10B981),
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Số buổi tập',
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+              ),
+            ],
+          ),
+          Container(width: 1, height: 36, color: const Color(0xFF334155)),
+          Column(
+            children: [
+              Text(
+                '$_totalMinutes phút',
+                style: const TextStyle(
+                  color: Color(0xFF38BDF8),
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Tổng thời lượng',
+                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -183,6 +271,15 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Xóa phiên tập',
+            onPressed: () => _deleteSession(session),
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              color: Color(0xFFEF4444),
+              size: 22,
             ),
           ),
         ],
