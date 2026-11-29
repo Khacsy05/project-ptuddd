@@ -14,6 +14,20 @@ class MatchJournal {
   final DateTime? createdAt;
 
   static const types = ['Trận đấu', 'Buổi tập'];
+  static const sorts = ['Ngày mới nhất', 'Sao cao nhất', 'Nhiều bàn nhất'];
+
+  static List<MatchJournal> sorted(List<MatchJournal> items, String mode) {
+    final result = List<MatchJournal>.from(items);
+    switch (mode) {
+      case 'Sao cao nhất':
+        result.sort((a, b) => b.rating.compareTo(a.rating));
+      case 'Nhiều bàn nhất':
+        result.sort((a, b) => b.goals.compareTo(a.goals));
+      default:
+        result.sort((a, b) => b.date.compareTo(a.date));
+    }
+    return result;
+  }
 
   const MatchJournal({
     this.id,

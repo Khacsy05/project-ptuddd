@@ -31,4 +31,16 @@ void main() {
     expect(back.rating, 4);
     expect(back.goals, 2);
   });
+
+  test('sorted chỉ sắp danh sách đã có trên máy', () {
+    final items = [
+      MatchJournal(userId: 'u', date: DateTime(2026, 11, 1), rating: 2, goals: 3),
+      MatchJournal(userId: 'u', date: DateTime(2026, 11, 3), rating: 5, goals: 0),
+      MatchJournal(userId: 'u', date: DateTime(2026, 11, 2), rating: 4, goals: 1),
+    ];
+
+    expect(MatchJournal.sorted(items, 'Ngày mới nhất').map((e) => e.date.day), [3, 2, 1]);
+    expect(MatchJournal.sorted(items, 'Sao cao nhất').map((e) => e.rating), [5, 4, 2]);
+    expect(MatchJournal.sorted(items, 'Nhiều bàn nhất').map((e) => e.goals), [3, 1, 0]);
+  });
 }
