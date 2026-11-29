@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/analytics_model.dart';
 import '../services/analytics_service.dart';
+import '../services/auth_service.dart';
 import 'reminder_screen.dart';
 
 /// Màn hình Thống kê Phong độ Cầu thủ & Báo cáo Thể lực (Analytics)
@@ -32,9 +33,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   Future<void> _loadAnalyticsData() async {
     setState(() => _isLoading = true);
     try {
-      final summary = await _analyticsService.getOverallSummary(widget.userId);
-      final weekly = await _analyticsService.get7DayFitnessStats(widget.userId);
-      final heatmap = await _analyticsService.getMonthlyHeatmap(widget.userId);
+      final effectiveUserId = widget.userId.isNotEmpty
+          ? widget.userId
+          : (AuthService().currentUserId ?? '');
+      final summary = await _analyticsService.getOverallSummary(effectiveUserId);
+      final weekly = await _analyticsService.get7DayFitnessStats(effectiveUserId);
+      final heatmap = await _analyticsService.getMonthlyHeatmap(effectiveUserId);
 
       if (mounted) {
         setState(() {

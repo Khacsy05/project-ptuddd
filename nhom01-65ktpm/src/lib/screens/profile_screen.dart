@@ -5,12 +5,12 @@ import 'package:image_picker/image_picker.dart';
 import '../models/player_profile_model.dart';
 import '../services/auth_service.dart';
 import '../services/profile_service.dart';
-import 'analytics_screen.dart';
 import 'login_screen.dart';
 import 'reminder_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  final void Function(int tabIndex)? onNavigateToTab;
+  const ProfileScreen({super.key, this.onNavigateToTab});
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -573,17 +573,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         centerTitle: true,
         actions: [
           IconButton(
-            tooltip: 'Thống kê phong độ (Phân hệ 5)',
-            icon: const Icon(Icons.insights, color: primaryColor),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => AnalyticsScreen(userId: user?.id ?? '')),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'Nhắc lịch ra sân (Phân hệ 5)',
+            tooltip: 'Cài đặt nhắc lịch ra sân',
             icon: const Icon(Icons.alarm_on, color: Color(0xFF38BDF8)),
             onPressed: () {
               Navigator.push(
@@ -705,73 +695,60 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 14),
 
-              // Phân hệ 5: Thống Kê & Nhắc Lịch Ra Sân (Nguyễn Hồng Thái)
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => AnalyticsScreen(userId: user?.id ?? ''),
-                          ),
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF162235),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: primaryColor.withValues(alpha: 0.35)),
+              // Cài đặt Lập lịch nhắc nhở ra sân & giãn cơ (Phân hệ 5 - Nguyễn Hồng Thái)
+              InkWell(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const ReminderScreen()),
+                  );
+                },
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF162235),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.35)),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF0F2338),
+                          shape: BoxShape.circle,
                         ),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        child: const Icon(Icons.alarm_on, color: Color(0xFF38BDF8), size: 22),
+                      ),
+                      const SizedBox(width: 14),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.insights, color: primaryColor, size: 20),
-                            SizedBox(width: 8),
                             Text(
-                              'Thống Kê Thể Lực',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                              'Cài Đặt Lịch Nhắc Nhở Ra Sân',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                            SizedBox(height: 3),
+                            Text(
+                              'Hẹn giờ xách giày đi tập, thông báo giãn cơ & nghỉ ngơi',
+                              style: TextStyle(
+                                color: Color(0xFF94A3B8),
+                                fontSize: 11,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                    ),
+                      const Icon(Icons.arrow_forward_ios, color: Color(0xFF38BDF8), size: 14),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (context) => const ReminderScreen()),
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF162235),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.35)),
-                        ),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.alarm_on, color: Color(0xFF38BDF8), size: 20),
-                            SizedBox(width: 8),
-                            Text(
-                              'Nhắc Lịch Ra Sân',
-                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
               const SizedBox(height: 14),
 

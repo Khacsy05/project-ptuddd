@@ -4,6 +4,7 @@ import '../services/auth_service.dart';
 import '../services/profile_service.dart';
 import 'register_screen.dart';
 import 'dashboard_screen.dart';
+import 'main_navigation_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -111,10 +112,10 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         );
 
-        // Chuyển hướng sang màn hình Dashboard
+        // Chuyển hướng sang màn hình chính với thanh điều hướng 4 Tab
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => const DashboardScreen()),
+          MaterialPageRoute(builder: (context) => const MainNavigationScreen()),
         );
       }
     } on AuthException catch (e) {
