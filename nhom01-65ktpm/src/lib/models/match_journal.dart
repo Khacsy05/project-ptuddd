@@ -55,6 +55,8 @@ class MatchJournal {
     return '$d/$m/${date.year}';
   }
 
+  bool get needsReview => rating >= 1 && rating <= 2;
+
   factory MatchJournal.fromJson(Map<String, dynamic> json) {
     final rawDate = json['date']?.toString();
     return MatchJournal(

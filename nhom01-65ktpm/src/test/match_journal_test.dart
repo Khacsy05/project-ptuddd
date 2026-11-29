@@ -32,6 +32,16 @@ void main() {
     expect(back.goals, 2);
   });
 
+  test('needsReview nhận diện rating 1–2 sao', () {
+    final low = MatchJournal(userId: 'u', date: DateTime(2026, 1, 1), rating: 1);
+    final borderline = MatchJournal(userId: 'u', date: DateTime(2026, 1, 1), rating: 2);
+    final good = MatchJournal(userId: 'u', date: DateTime(2026, 1, 1), rating: 3);
+
+    expect(low.needsReview, isTrue);
+    expect(borderline.needsReview, isTrue);
+    expect(good.needsReview, isFalse);
+  });
+
   test('sorted chỉ sắp danh sách đã có trên máy', () {
     final items = [
       MatchJournal(userId: 'u', date: DateTime(2026, 11, 1), rating: 2, goals: 3),
