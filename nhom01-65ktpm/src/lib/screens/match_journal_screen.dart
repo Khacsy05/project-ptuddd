@@ -367,13 +367,33 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
     }).toList();
 
     if (list.isEmpty) {
+      final message = _items.isEmpty
+          ? 'Chưa có nhật ký.\nGhi lại phong độ sau trận hoặc buổi tập.'
+          : _dateFilter != 'Mọi lúc' && sourceItems.isEmpty
+              ? 'Không có nhật ký trong khoảng $_dateFilter.'
+              : 'Không tìm thấy nhật ký phù hợp.';
       return Center(
-        child: Text(
-          _items.isEmpty
-              ? 'Chưa có nhật ký.\nGhi lại phong độ sau trận hoặc buổi tập.'
-              : 'Không tìm thấy nhật ký phù hợp.',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Color(0xFF94A3B8)),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.event_note, size: 38, color: Color(0xFF64748B)),
+              const SizedBox(height: 10),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFF94A3B8)),
+              ),
+              if (_dateFilter != 'Mọi lúc' && sourceItems.isEmpty) ...[
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => setState(() => _dateFilter = 'Mọi lúc'),
+                  child: const Text('Xem toàn bộ nhật ký'),
+                ),
+              ],
+            ],
+          ),
         ),
       );
     }
