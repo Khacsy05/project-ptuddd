@@ -23,6 +23,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   List<HeatmapDayData> _monthlyHeatmap = [];
 
   int _selectedDayIndex = 6; // Mặc định chọn ngày hôm nay trong biểu đồ cột
+  bool _showDrillsMode = false; // Chuyển đổi giữa xem Phút tập và Số bài Drill
+  DateTime _selectedHeatmapMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  bool _isLoadingHeatmap = false;
 
   @override
   void initState() {
@@ -38,7 +41,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           : (AuthService().currentUserId ?? '');
       final summary = await _analyticsService.getOverallSummary(effectiveUserId);
       final weekly = await _analyticsService.get7DayFitnessStats(effectiveUserId);
-      final heatmap = await _analyticsService.getMonthlyHeatmap(effectiveUserId);
+      final heatmap = await _analyticsService.getMonthlyHeatmap(
+        effectiveUserId,
+        month: _selectedHeatmapMonth.month,
+        year: _selectedHeatmapMonth.year,
+      );
 
       if (mounted) {
         setState(() {
@@ -53,6 +60,188 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  /// Chuyển đổi tháng xem Lưới nhiệt Heatmap
+  Future<void> _changeHeatmapMonth(DateTime newMonth) async {
+    setState(() {
+      _selectedHeatmapMonth = DateTime(newMonth.year, newMonth.month);
+      _isLoadingHeatmap = true;
+    });
+    try {
+      final effectiveUserId = widget.userId.isNotEmpty
+          ? widget.userId
+          : (AuthService().currentUserId ?? '');
+      final heatmap = await _analyticsService.getMonthlyHeatmap(
+        effectiveUserId,
+        month: _selectedHeatmapMonth.month,
+        year: _selectedHeatmapMonth.year,
+      );
+      if (mounted) {
+        setState(() {
+          _monthlyHeatmap = heatmap;
+          _isLoadingHeatmap = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _isLoadingHeatmap = false);
+    }
+  }
+
+  /// Mở hộp thoại chọn Tháng & Năm chuyên dụng (gọn gàng, chỉ chọn tháng & năm)
+  Future<void> _pickHeatmapMonth() async {
+    int tempYear = _selectedHeatmapMonth.year;
+
+    await showDialog(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return Dialog(
+              backgroundColor: const Color(0xFF162032),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+              ),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 380),
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Tiêu đề
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.calendar_month, color: Color(0xFF10B981), size: 20),
+                            SizedBox(width: 8),
+                            Text(
+                              'Chọn Tháng & Năm',
+                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close, color: Colors.white54, size: 20),
+                          onPressed: () => Navigator.pop(dialogCtx),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Thanh chọn Năm: [ < ] Năm 2026 [ > ]
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F172A),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.white10),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.chevron_left, color: Colors.white70),
+                            tooltip: 'Năm trước',
+                            onPressed: tempYear > 2023
+                                ? () => setDialogState(() => tempYear--)
+                                : null,
+                          ),
+                          Text(
+                            'Năm $tempYear',
+                            style: const TextStyle(
+                              color: Color(0xFF10B981),
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.chevron_right, color: Colors.white70),
+                            tooltip: 'Năm sau',
+                            onPressed: tempYear < 2030
+                                ? () => setDialogState(() => tempYear++)
+                                : null,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Lưới 12 tháng (3 hàng x 4 cột)
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 4,
+                        childAspectRatio: 1.6,
+                        crossAxisSpacing: 8,
+                        mainAxisSpacing: 8,
+                      ),
+                      itemCount: 12,
+                      itemBuilder: (ctx, i) {
+                        final monthNum = i + 1;
+                        final isSelected =
+                            _selectedHeatmapMonth.year == tempYear && _selectedHeatmapMonth.month == monthNum;
+                        final isCurrent =
+                            DateTime.now().year == tempYear && DateTime.now().month == monthNum;
+
+                        return InkWell(
+                          onTap: () {
+                            Navigator.pop(dialogCtx);
+                            _changeHeatmapMonth(DateTime(tempYear, monthNum));
+                          },
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? const Color(0xFF10B981)
+                                  : isCurrent
+                                      ? const Color(0xFF10B981).withValues(alpha: 0.2)
+                                      : const Color(0xFF0F172A),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isSelected
+                                    ? const Color(0xFF34D399)
+                                    : isCurrent
+                                        ? const Color(0xFF10B981)
+                                        : Colors.white10,
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(
+                                'Tháng $monthNum',
+                                style: TextStyle(
+                                  color: isSelected ? Colors.white : Colors.white70,
+                                  fontSize: 12,
+                                  fontWeight: isSelected || isCurrent ? FontWeight.bold : FontWeight.normal,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Nút quay về Tháng hiện tại
+                    TextButton.icon(
+                      icon: const Icon(Icons.today, size: 16, color: Color(0xFF10B981)),
+                      label: const Text('Về tháng hiện tại', style: TextStyle(color: Color(0xFF10B981), fontSize: 13)),
+                      onPressed: () {
+                        Navigator.pop(dialogCtx);
+                        _changeHeatmapMonth(DateTime.now());
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -103,6 +292,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     _buildKpiSummaryGrid(),
                     const SizedBox(height: 24),
                     _buildWeeklySummaryCard(),
+                    const SizedBox(height: 16),
+                    _buildWeeklyGoalProgressCard(),
                     const SizedBox(height: 24),
                     _buildWeeklyFitnessBarChartSection(),
                     const SizedBox(height: 24),
@@ -421,12 +612,85 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     );
   }
 
+  /// [Feature] Thẻ Mục Tiêu Huấn Luyện Tuần
+  Widget _buildWeeklyGoalProgressCard() {
+    final totalThisWeek = _weeklyStats.fold<int>(0, (s, e) => s + e.durationMinutes);
+    const targetMinutes = 300; // Mục tiêu 300 phút tập / tuần
+    final progress = (totalThisWeek / targetMinutes).clamp(0.0, 1.0);
+    final percent = (progress * 100).toInt();
+    final activeDays = _weeklyStats.where((s) => s.durationMinutes > 0).length;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF162032),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: const [
+                  Icon(Icons.flag_circle_rounded, color: Color(0xFF38BDF8), size: 20),
+                  SizedBox(width: 8),
+                  Text(
+                    'Mục Tiêu Huấn Luyện Tuần Này',
+                    style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '$percent%',
+                  style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.bold, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // Thanh tiến độ
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 8,
+              backgroundColor: const Color(0xFF0F172A),
+              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8)),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Thời lượng: $totalThisWeek / $targetMinutes phút',
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+              Text(
+                'Số ngày ra sân: $activeDays / 7 ngày',
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   /// 1. BIỂU ĐỒ CỘT THỂ LỰC 7 NGÀY QUA (Weekly Fitness Chart)
   Widget _buildWeeklyFitnessBarChartSection() {
-    final maxMinutes = _weeklyStats.fold<int>(
-      60,
-      (max, e) => e.durationMinutes > max ? e.durationMinutes : max,
-    );
+    final maxValue = _showDrillsMode
+        ? _weeklyStats.fold<int>(5, (max, e) => e.drillsCount > max ? e.drillsCount : max)
+        : _weeklyStats.fold<int>(60, (max, e) => e.durationMinutes > max ? e.durationMinutes : max);
 
     final selectedStat = _weeklyStats[_selectedDayIndex.clamp(0, _weeklyStats.length - 1)];
 
@@ -443,10 +707,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Column(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'Biểu Đồ Cột Thể Lực 7 Ngày Qua',
                     style: TextStyle(
                       color: Colors.white,
@@ -454,25 +718,44 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  SizedBox(height: 2),
+                  const SizedBox(height: 2),
                   Text(
-                    'Thời lượng tập luyện theo từng ngày (phút)',
-                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                    _showDrillsMode
+                        ? 'Số bài drill hoàn thành theo ngày (bài)'
+                        : 'Thời lượng tập luyện theo từng ngày (phút)',
+                    style: const TextStyle(color: Colors.white54, fontSize: 12),
                   ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '${selectedStat.durationMinutes} phút (${selectedStat.dayName})',
-                  style: const TextStyle(
-                    color: Color(0xFF10B981),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
+              // Nút Toggle chuyển đổi chế độ xem
+              InkWell(
+                onTap: () => setState(() => _showDrillsMode = !_showDrillsMode),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _showDrillsMode ? Icons.sports_soccer : Icons.access_time_rounded,
+                        size: 14,
+                        color: const Color(0xFF10B981),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _showDrillsMode ? 'Theo Bài' : 'Theo Phút',
+                        style: const TextStyle(
+                          color: Color(0xFF10B981),
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -488,7 +771,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               children: List.generate(_weeklyStats.length, (index) {
                 final stat = _weeklyStats[index];
                 final isSelected = index == _selectedDayIndex;
-                final heightFactor = (stat.durationMinutes / (maxMinutes > 0 ? maxMinutes : 1)).clamp(0.1, 1.0);
+                final val = _showDrillsMode ? stat.drillsCount : stat.durationMinutes;
+                final heightFactor = (val / (maxValue > 0 ? maxValue : 1)).clamp(0.08, 1.0);
+                final topLabel = _showDrillsMode ? '${val}b' : '${val}p';
 
                 return Expanded(
                   child: GestureDetector(
@@ -499,7 +784,7 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
                         Text(
-                          '${stat.durationMinutes}p',
+                          topLabel,
                           style: TextStyle(
                             color: isSelected ? const Color(0xFF10B981) : Colors.white38,
                             fontSize: 11,
@@ -553,12 +838,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Số bài drill hoàn thành: ${selectedStat.drillsCount} bài',
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
+                'Chi tiết ngày ${selectedStat.dayName}: ${selectedStat.durationMinutes} phút • ${selectedStat.drillsCount} bài drill',
+                style: const TextStyle(color: Color(0xFF10B981), fontSize: 12, fontWeight: FontWeight.w600),
               ),
-              const Text(
-                'Mục tiêu: >= 45p/ngày',
-                style: TextStyle(color: Colors.white38, fontSize: 11),
+              Text(
+                _showDrillsMode ? 'Mục tiêu: >= 3 bài/ngày' : 'Mục tiêu: >= 45p/ngày',
+                style: const TextStyle(color: Colors.white38, fontSize: 11),
               ),
             ],
           ),
@@ -570,6 +855,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   /// 2. LƯỚI LỊCH NHIỆT HEATMAP KỶ LUẬT CẢ THÁNG (Monthly Heatmap Grid)
   Widget _buildMonthlyDisciplineHeatmapSection() {
     final now = DateTime.now();
+    final isCurrentMonth = _selectedHeatmapMonth.year == now.year && _selectedHeatmapMonth.month == now.month;
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -583,25 +870,76 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Lưới Nhiệt Kỷ Luật Tháng ${now.month}/${now.year}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          'Lưới Nhiệt Kỷ Luật Tháng ${_selectedHeatmapMonth.month}/${_selectedHeatmapMonth.year}',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        if (!isCurrentMonth) ...[
+                          const SizedBox(width: 8),
+                          InkWell(
+                            onTap: () => _changeHeatmapMonth(DateTime.now()),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+                              ),
+                              child: const Text(
+                                'Hiện tại',
+                                style: TextStyle(color: Color(0xFF10B981), fontSize: 10, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Tỷ lệ hoàn thành thói quen rèn luyện hàng ngày',
+                      style: TextStyle(color: Colors.white54, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              // Nút điều hướng tháng và icon chọn lịch
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left, color: Colors.white70, size: 22),
+                    tooltip: 'Tháng trước',
+                    onPressed: () {
+                      final prev = DateTime(_selectedHeatmapMonth.year, _selectedHeatmapMonth.month - 1);
+                      _changeHeatmapMonth(prev);
+                    },
                   ),
-                  const SizedBox(height: 2),
-                  const Text(
-                    'Tỷ lệ hoàn thành thói quen rèn luyện hàng ngày',
-                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                  IconButton(
+                    icon: const Icon(Icons.calendar_month, color: Color(0xFF10B981), size: 22),
+                    tooltip: 'Chọn tháng/năm xem lịch sử',
+                    onPressed: _pickHeatmapMonth,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_right, color: Colors.white70, size: 22),
+                    tooltip: 'Tháng sau',
+                    onPressed: () {
+                      final next = DateTime(_selectedHeatmapMonth.year, _selectedHeatmapMonth.month + 1);
+                      _changeHeatmapMonth(next);
+                    },
                   ),
                 ],
               ),
-              const Icon(Icons.calendar_month, color: Color(0xFF10B981), size: 22),
             ],
           ),
           const SizedBox(height: 18),
@@ -653,6 +991,15 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   }
 
   Widget _buildHeatmapGrid() {
+    if (_isLoadingHeatmap) {
+      return const SizedBox(
+        height: 120,
+        child: Center(
+          child: CircularProgressIndicator(color: Color(0xFF10B981)),
+        ),
+      );
+    }
+
     if (_monthlyHeatmap.isEmpty) return const SizedBox.shrink();
 
     // Xác định thứ của ngày mùng 1 trong tháng (1 = Thứ 2, 7 = Chủ nhật)

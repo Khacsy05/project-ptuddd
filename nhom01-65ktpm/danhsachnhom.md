@@ -82,3 +82,11 @@ flutter run -d chrome
 # hoặc chạy trên Android:
 flutter run
 ```
+
+---
+
+## 5. Kế Hoạch & Tiến Độ Thực Hiện Dự Án Cuối Kỳ (TH5)
+
+Kế hoạch chi tiết 8 tuần, phân rã công việc và đối chiếu 4 tiêu chí checklist của bài tập **TH5 - Xây dựng Project cuối kỳ theo đề cương** đã được ban hành đầy đủ tại:  
+👉 **[docs/TH5_KE_HOACH_THUC_HIEN_DU_AN.md](file:///d:/BTCuoiKiMobile/project-ptuddd/nhom01-65ktpm/docs/TH5_KE_HOACH_THUC_HIEN_DU_AN.md)**
+

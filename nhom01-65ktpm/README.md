@@ -99,3 +99,17 @@ nhom01-65ktpm/
 
 4. **Khi thêm thư viện mới vào `pubspec.yaml`:**
    * Thông báo lên nhóm Zalo/chat để các thành viên khác biết và chạy lại lệnh `flutter pub get` sau khi pull.
+
+---
+
+## 📋 6. Kế Hoạch & Tiến Độ Thực Hiện Đề Cương Dự Án (TH5 Checklist)
+
+Dự án đáp ứng đầy đủ 4 yêu cầu của bài tập **TH5 - Xây dựng Project cuối kỳ theo đề cương**:
+
+| Checklist TH5 | Mô Tả & Tiến Độ Thực Hiện | Tài Liệu & Minh Chứng |
+|:---|:---|:---|
+| **1. Kế hoạch thực hiện theo đề cương** | Lập lộ trình 8 tuần (Milestones/Gantt), phân rã 5 phân hệ tương ứng 5 Tab điều hướng. | [Kế hoạch TH5](file:///d:/BTCuoiKiMobile/project-ptuddd/nhom01-65ktpm/docs/TH5_KE_HOACH_THUC_HIEN_DU_AN.md)<br>[Đề cương đồ án](file:///d:/BTCuoiKiMobile/project-ptuddd/nhom01-65ktpm/docs/baocao_doan.pdf) |
+| **2. Thu thập tài liệu & Phát triển sản phẩm** | Thiết kế CSDL Supabase (`supabase_schema.sql`), viết 5 bộ đặc tả kỹ thuật và hoàn thiện toàn bộ mã nguồn. | [Thư mục Docs](file:///d:/BTCuoiKiMobile/project-ptuddd/nhom01-65ktpm/docs)<br>[Database Schema](file:///d:/BTCuoiKiMobile/project-ptuddd/nhom01-65ktpm/Database/supabase_schema.sql) |
+| **3. Hoàn thiện, trình bày & Nộp đúng hạn** | Xây dựng bộ kiểm thử 19/19 Unit/Widget Tests pass 100%, chuẩn bị kịch bản demo sản phẩm liền mạch. | [Bộ Test Tự Động](file:///d:/BTCuoiKiMobile/project-ptuddd/nhom01-65ktpm/src/test)<br>[Báo cáo Đồ án DOCX](file:///d:/BTCuoiKiMobile/project-ptuddd/nhom01-65ktpm/docs/baocao_doan.docx) |
+| **4. Cập nhật quá trình trên GitHub** | Chuẩn hóa Conventional Commits, phân nhánh tính năng độc lập, đồng bộ đầy đủ tiến độ repo. | [Lịch sử Commits](https://github.com/)<br>[Danh Sách Nhóm](file:///d:/BTCuoiKiMobile/project-ptuddd/nhom01-65ktpm/danhsachnhom.md) |
+

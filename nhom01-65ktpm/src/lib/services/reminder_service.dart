@@ -72,6 +72,13 @@ class ReminderService {
     }
   }
 
+  /// 2.1 Bật hoặc Tắt toàn bộ nhắc nhở nhanh chóng
+  void toggleAllReminders(bool enable) {
+    for (int i = 0; i < _reminders.length; i++) {
+      _reminders[i] = _reminders[i].copyWith(isEnabled: enable);
+    }
+  }
+
   /// 3. Thêm nhắc nhở mới
   void addReminder(TrainingReminder reminder) {
     _reminders.insert(0, reminder);
