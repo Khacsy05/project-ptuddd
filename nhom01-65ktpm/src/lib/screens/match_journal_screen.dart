@@ -25,6 +25,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
   String _filterType = 'Tất cả'; // Tất cả, Trận đấu, Buổi tập
   String _dateFilter = 'Mọi lúc'; // Mọi lúc, 7 ngày, 30 ngày
   String _sortMode = 'Ngày mới nhất';
+  bool _needsReviewOnly = false;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
   final PageController _pageController = PageController();
@@ -350,22 +351,38 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
   }
 
   Widget _buildSortMenu() {
-    return DropdownButtonFormField<String>(
-      initialValue: _sortMode,
-      dropdownColor: const Color(0xFF131D2E),
-      style: const TextStyle(color: Colors.white, fontSize: 13),
-      decoration: const InputDecoration(
-        labelText: 'Sắp xếp trên máy',
-        labelStyle: TextStyle(color: Color(0xFF94A3B8)),
-        isDense: true,
-      ),
-      items: [
-        for (final mode in MatchJournal.sorts)
-          DropdownMenuItem(value: mode, child: Text(mode)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButtonFormField<String>(
+          initialValue: _sortMode,
+          dropdownColor: const Color(0xFF131D2E),
+          style: const TextStyle(color: Colors.white, fontSize: 13),
+          decoration: const InputDecoration(
+            labelText: 'Sắp xếp trên máy',
+            labelStyle: TextStyle(color: Color(0xFF94A3B8)),
+            isDense: true,
+          ),
+          items: [
+            for (final mode in MatchJournal.sorts)
+              DropdownMenuItem(value: mode, child: Text(mode)),
+          ],
+          onChanged: (value) {
+            if (value != null) setState(() => _sortMode = value);
+          },
+        ),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: const Text(
+            'Chỉ xem nhật ký cần xem lại (1–2 sao)',
+            style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 12),
+          ),
+          value: _needsReviewOnly,
+          activeThumbColor: const Color(0xFF10B981),
+          onChanged: (value) => setState(() => _needsReviewOnly = value),
+        ),
       ],
-      onChanged: (value) {
-        if (value != null) setState(() => _sortMode = value);
-      },
     );
   }
 
@@ -376,6 +393,9 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
       _ => null,
     };
     final list = sourceItems.where((item) {
+      if (_needsReviewOnly && (item.rating < 1 || item.rating > 2)) {
+        return false;
+      }
       if (cutoff != null && item.date.isBefore(DateTime(cutoff.year, cutoff.month, cutoff.day))) {
         return false;
       }
