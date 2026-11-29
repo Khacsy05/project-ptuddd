@@ -22,6 +22,14 @@ class DrillListScreen extends StatefulWidget {
 
 class _DrillListScreenState extends State<DrillListScreen> {
   String _selectedCategory = 'Tất cả';
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   IconData _getIconData(String iconName) {
     switch (iconName) {
@@ -87,7 +95,10 @@ class _DrillListScreenState extends State<DrillListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final drills = DrillRepository.filterDrills(category: _selectedCategory);
+    final drills = DrillRepository.filterDrills(
+      category: _selectedCategory,
+      query: _searchQuery,
+    );
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0E17),
@@ -133,6 +144,54 @@ class _DrillListScreenState extends State<DrillListScreen> {
       ),
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (val) => setState(() => _searchQuery = val),
+              style: const TextStyle(color: Color(0xFFF8FAFC), fontSize: 13),
+              decoration: InputDecoration(
+                hintText: 'Tìm kiếm bài tập...',
+                hintStyle: const TextStyle(color: Color(0xFF64748B)),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  color: Color(0xFF94A3B8),
+                  size: 20,
+                ),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(
+                          Icons.clear,
+                          color: Color(0xFF94A3B8),
+                          size: 18,
+                        ),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      )
+                    : null,
+                filled: true,
+                fillColor: const Color(0xFF131D2E),
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFF283856)),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFF283856)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(
+                    color: Color(0xFF10B981),
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
           SizedBox(
             height: 54,
             child: ListView.separated(
@@ -174,15 +233,22 @@ class _DrillListScreenState extends State<DrillListScreen> {
             ),
           ),
           Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-              itemCount: drills.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final drill = drills[index];
-                return _buildDrillCard(context, drill);
-              },
-            ),
+            child: drills.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Không tìm thấy bài tập phù hợp',
+                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 14),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+                    itemCount: drills.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final drill = drills[index];
+                      return _buildDrillCard(context, drill);
+                    },
+                  ),
           ),
         ],
       ),
