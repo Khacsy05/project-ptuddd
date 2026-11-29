@@ -4,6 +4,7 @@ import '../models/drill_item.dart';
 import '../services/drill_timer_service.dart';
 import '../widgets/timer_controls.dart';
 import '../widgets/timer_display.dart';
+import 'drill_summary_screen.dart';
 
 class DrillTimerScreen extends StatefulWidget {
   final DrillItem drill;
@@ -33,6 +34,18 @@ class _DrillTimerScreenState extends State<DrillTimerScreen> {
     };
     _timerService.onSessionCompleted = () {
       HapticFeedback.vibrate();
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => DrillSummaryScreen(
+            drill: widget.drill,
+            durationMinutes: _timerService.actualMinutesTrained > 0
+                ? _timerService.actualMinutesTrained
+                : widget.drill.durationMinutes,
+            setsCompleted: _timerService.currentSet,
+          ),
+        ),
+      );
     };
   }
 
