@@ -24,6 +24,8 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
 
   String _filterType = 'Tất cả'; // Tất cả, Trận đấu, Buổi tập
   String _dateFilter = 'Mọi lúc'; // Mọi lúc, 7 ngày, 30 ngày
+  String _sortMode = 'Ngày mới nhất';
+  bool _needsReviewOnly = false;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
   final PageController _pageController = PageController();
@@ -204,6 +206,8 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
                           _buildSlidingTabs(),
                           const SizedBox(height: 8),
                           _buildDateFilter(),
+                          const SizedBox(height: 8),
+                          _buildSortMenu(),
                         ],
                       ),
                     ),
@@ -346,6 +350,42 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
     );
   }
 
+  Widget _buildSortMenu() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButtonFormField<String>(
+          initialValue: _sortMode,
+          dropdownColor: const Color(0xFF131D2E),
+          style: const TextStyle(color: Colors.white, fontSize: 13),
+          decoration: const InputDecoration(
+            labelText: 'Sắp xếp trên máy',
+            labelStyle: TextStyle(color: Color(0xFF94A3B8)),
+            isDense: true,
+          ),
+          items: [
+            for (final mode in MatchJournal.sorts)
+              DropdownMenuItem(value: mode, child: Text(mode)),
+          ],
+          onChanged: (value) {
+            if (value != null) setState(() => _sortMode = value);
+          },
+        ),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: const Text(
+            'Chỉ xem nhật ký cần xem lại (1–2 sao)',
+            style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 12),
+          ),
+          value: _needsReviewOnly,
+          activeThumbColor: const Color(0xFF10B981),
+          onChanged: (value) => setState(() => _needsReviewOnly = value),
+        ),
+      ],
+    );
+  }
+
   Widget _buildJournalListView(List<MatchJournal> sourceItems) {
     final cutoff = switch (_dateFilter) {
       '7 ngày' => DateTime.now().subtract(const Duration(days: 7)),
@@ -353,6 +393,9 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
       _ => null,
     };
     final list = sourceItems.where((item) {
+      if (_needsReviewOnly && !item.needsReview) {
+        return false;
+      }
       if (cutoff != null && item.date.isBefore(DateTime(cutoff.year, cutoff.month, cutoff.day))) {
         return false;
       }
@@ -365,6 +408,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
       }
       return true;
     }).toList();
+    final sorted = MatchJournal.sorted(list, _sortMode);
 
     if (list.isEmpty) {
       final message = _items.isEmpty
@@ -402,8 +446,8 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
       onRefresh: _load,
       child: ListView.builder(
         padding: const EdgeInsets.fromLTRB(14, 0, 14, 88),
-        itemCount: list.length,
-        itemBuilder: (_, i) => _card(list[i]),
+        itemCount: sorted.length,
+        itemBuilder: (_, i) => _card(sorted[i]),
       ),
     );
   }
@@ -550,6 +594,9 @@ class _JournalFormState extends State<_JournalForm> {
   String? _imageUrl;
   XFile? _picked;
   bool _saving = false;
+  bool _hasUnsavedChanges = false;
+  bool _saved = false;
+  bool _allowPop = false;
 
   @override
   void initState() {
@@ -562,6 +609,41 @@ class _JournalFormState extends State<_JournalForm> {
     _assists = TextEditingController(text: '${e?.assists ?? 0}');
     _review = TextEditingController(text: e?.reviewContent ?? '');
     _imageUrl = e?.imageUrl;
+    _goals.addListener(_markChanged);
+    _assists.addListener(_markChanged);
+    _review.addListener(_markChanged);
+  }
+
+  void _markChanged() {
+    if (!_hasUnsavedChanges && mounted) {
+      setState(() => _hasUnsavedChanges = true);
+    }
+  }
+
+  Future<bool> _confirmDiscard() async {
+    if (!_hasUnsavedChanges || _saved) return true;
+    return await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: const Color(0xFF162032),
+            title: const Text('Bỏ thay đổi chưa lưu?', style: TextStyle(color: Colors.white)),
+            content: const Text(
+              'Thông tin bạn vừa nhập sẽ bị mất nếu thoát form.',
+              style: TextStyle(color: Color(0xFF94A3B8)),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Ở lại'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Bỏ thay đổi', style: TextStyle(color: Color(0xFFEF4444))),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   @override
@@ -579,12 +661,13 @@ class _JournalFormState extends State<_JournalForm> {
       firstDate: DateTime(2020),
       lastDate: DateTime.now().add(const Duration(days: 1)),
     );
-    if (picked != null) {
-      setState(() {
-        _date = picked;
-        _dateError = null;
-      });
-    }
+      if (picked != null) {
+        setState(() {
+          _date = picked;
+          _dateError = null;
+          _hasUnsavedChanges = true;
+        });
+      }
   }
 
   Future<void> _pickImage(ImageSource source) async {
@@ -599,6 +682,7 @@ class _JournalFormState extends State<_JournalForm> {
       if (file != null) {
         setState(() {
           _picked = file;
+          _hasUnsavedChanges = true;
         });
       }
     } catch (e) {
@@ -663,6 +747,7 @@ class _JournalFormState extends State<_JournalForm> {
         imageUrl: url,
       ));
       if (!mounted) return;
+      _saved = true;
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -675,9 +760,20 @@ class _JournalFormState extends State<_JournalForm> {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, bottom + 20),
-      child: SingleChildScrollView(
+    return PopScope(
+      canPop: !_hasUnsavedChanges || _saved || _allowPop,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop || _saved || _allowPop) return;
+        final discard = await _confirmDiscard();
+        if (!mounted) return;
+        if (discard) {
+          setState(() => _allowPop = true);
+          Navigator.of(this.context).pop(false);
+        }
+      },
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 16, 20, bottom + 20),
+        child: SingleChildScrollView(
         child: Form(
           key: _formKey,
           child: Column(
@@ -701,7 +797,10 @@ class _JournalFormState extends State<_JournalForm> {
                           label: Center(child: Text(t)),
                           selected: _type == t,
                           selectedColor: const Color(0xFF10B981),
-                          onSelected: (_) => setState(() => _type = t),
+                          onSelected: (_) => setState(() {
+                            _type = t;
+                            _hasUnsavedChanges = true;
+                          }),
                         ),
                       ),
                     ),
@@ -733,7 +832,10 @@ class _JournalFormState extends State<_JournalForm> {
                 children: List.generate(5, (i) {
                   final n = i + 1;
                   return IconButton(
-                    onPressed: () => setState(() => _rating = n),
+                    onPressed: () => setState(() {
+                      _rating = n;
+                      _hasUnsavedChanges = true;
+                    }),
                     icon: Icon(n <= _rating ? Icons.star : Icons.star_border, color: const Color(0xFFF59E0B)),
                   );
                 }),
@@ -818,6 +920,7 @@ class _JournalFormState extends State<_JournalForm> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
