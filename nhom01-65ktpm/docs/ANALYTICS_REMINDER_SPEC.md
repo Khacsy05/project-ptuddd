@@ -3,7 +3,7 @@
 > **Dự án:** Baller Discipline – Sổ Tay Kỷ Luật & Huấn Luyện Bóng Đá Cá Nhân  
 > **Học phần:** Phát triển ứng dụng trên thiết bị di động (PTUDDD - Flutter)  
 > **Lớp:** 65KTPM - Nhóm 01  
-> **Sinh viên phụ trách:** Nguyễn Hồng Thái  
+> **Sinh viên phụ trách:** Nguyễn Hồng Thái (MSV: 2351170619 - Email: hongthai1372005@gmail.com)  
 > **Phân hệ:** Thống kê Phong độ Cầu thủ & Nhắc lịch ra sân (Analytics & Reminders)  
 
 ---
