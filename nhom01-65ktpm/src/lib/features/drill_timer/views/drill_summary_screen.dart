@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/drill_item.dart';
+import '../services/drill_cloud_service.dart';
 
 class DrillSummaryScreen extends StatefulWidget {
   final DrillItem drill;
@@ -18,6 +19,51 @@ class DrillSummaryScreen extends StatefulWidget {
 }
 
 class _DrillSummaryScreenState extends State<DrillSummaryScreen> {
+  final DrillCloudService _cloudService = DrillCloudService();
+  bool _isSaving = false;
+  bool _isSaved = false;
+
+  Future<void> _saveToCloud() async {
+    if (_isSaving || _isSaved) return;
+
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      await _cloudService.saveSession(
+        drillName: widget.drill.title,
+        durationMinutes: widget.durationMinutes,
+        setsCompleted: widget.setsCompleted,
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _isSaved = true;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Đã lưu kết quả buổi tập lên Supabase Cloud!'),
+          backgroundColor: Color(0xFF10B981),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Lỗi khi lưu: ${e.toString()}'),
+          backgroundColor: const Color(0xFFEF4444),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -112,6 +158,47 @@ class _DrillSummaryScreenState extends State<DrillSummaryScreen> {
                 ),
               ),
               const Spacer(),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: _isSaving || _isSaved ? null : _saveToCloud,
+                  icon: _isSaving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Color(0xFF000000),
+                          ),
+                        )
+                      : Icon(
+                          _isSaved
+                              ? Icons.cloud_done_rounded
+                              : Icons.cloud_upload_rounded,
+                          color: const Color(0xFF000000),
+                        ),
+                  label: Text(
+                    _isSaved
+                        ? 'ĐÃ LƯU LÊN CLOUD'
+                        : (_isSaving ? 'ĐANG LƯU...' : 'LƯU KẾT QUẢ LÊN CLOUD'),
+                    style: const TextStyle(
+                      color: Color(0xFF000000),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF22C55E),
+                    disabledBackgroundColor:
+                        const Color(0xFF10B981).withOpacity(0.5),
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton(
