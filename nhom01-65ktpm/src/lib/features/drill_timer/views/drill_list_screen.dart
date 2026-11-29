@@ -60,31 +60,18 @@ class _DrillListScreenState extends State<DrillListScreen> {
     final drills = DrillPresets.getByCategory(_selectedCategory);
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0D1117),
+      backgroundColor: const Color(0xFF0A0E17),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0D1117),
+        backgroundColor: const Color(0xFF131C2E),
+        foregroundColor: const Color(0xFFF8FAFC),
         elevation: 0,
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'GIÁO ÁN BẤM GIỜ',
-              style: TextStyle(
-                color: Color(0xFFF8FAFC),
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.8,
-              ),
-            ),
-            Text(
-              'Chọn bài tập để bắt đầu phiên huấn luyện',
-              style: TextStyle(
-                color: Color(0xFF94A3B8),
-                fontSize: 12,
-                fontWeight: FontWeight.w400,
-              ),
-            ),
-          ],
+        title: const Text(
+          'BỘ ĐẾM PHIÊN TẬP',
+          style: TextStyle(
+            color: Color(0xFFF8FAFC),
+            fontSize: 16,
+            fontWeight: FontWeight.w900,
+          ),
         ),
         actions: [
           IconButton(
@@ -107,7 +94,7 @@ class _DrillListScreenState extends State<DrillListScreen> {
       body: Column(
         children: [
           SizedBox(
-            height: 52,
+            height: 54,
             child: ListView.separated(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               scrollDirection: Axis.horizontal,
@@ -125,19 +112,19 @@ class _DrillListScreenState extends State<DrillListScreen> {
                       _selectedCategory = category;
                     });
                   },
-                  backgroundColor: const Color(0xFF1E293B),
+                  backgroundColor: const Color(0xFF131D2E),
                   selectedColor: const Color(0xFF10B981),
                   labelStyle: TextStyle(
                     color: isSelected
                         ? const Color(0xFF000000)
                         : const Color(0xFFF8FAFC),
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),
                   side: BorderSide(
                     color: isSelected
                         ? const Color(0xFF10B981)
-                        : const Color(0xFF334155),
+                        : const Color(0xFF283856),
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
@@ -150,7 +137,7 @@ class _DrillListScreenState extends State<DrillListScreen> {
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               itemCount: drills.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12, height: 12),
+              separatorBuilder: (_, __) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final drill = drills[index];
                 return _buildDrillCard(context, drill);
@@ -167,9 +154,9 @@ class _DrillListScreenState extends State<DrillListScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
+        color: const Color(0xFF131D2E),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF334155), width: 1),
+        border: Border.all(color: const Color(0xFF283856), width: 1),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
@@ -195,7 +182,7 @@ class _DrillListScreenState extends State<DrillListScreen> {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: categoryColor.withOpacity(0.15),
+                      color: categoryColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
@@ -224,7 +211,7 @@ class _DrillListScreenState extends State<DrillListScreen> {
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: categoryColor.withOpacity(0.15),
+                            color: categoryColor.withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -241,7 +228,7 @@ class _DrillListScreenState extends State<DrillListScreen> {
                   ),
                   const Icon(
                     Icons.play_circle_fill_rounded,
-                    color: Color(0xFF22C55E),
+                    color: Color(0xFF10B981),
                     size: 36,
                   ),
                 ],
@@ -260,7 +247,7 @@ class _DrillListScreenState extends State<DrillListScreen> {
                 ),
               ],
               const SizedBox(height: 12),
-              const Divider(color: Color(0xFF334155), height: 1),
+              const Divider(color: Color(0xFF233352), height: 1),
               const SizedBox(height: 10),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,

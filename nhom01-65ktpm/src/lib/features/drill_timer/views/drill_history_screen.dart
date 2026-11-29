@@ -79,9 +79,10 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0D1117),
+      backgroundColor: const Color(0xFF0A0E17),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0D1117),
+        backgroundColor: const Color(0xFF131C2E),
+        foregroundColor: const Color(0xFFF8FAFC),
         elevation: 0,
         leading: IconButton(
           icon: const Icon(
@@ -94,9 +95,8 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
           'LỊCH SỬ TẬP LUYỆN',
           style: TextStyle(
             color: Color(0xFFF8FAFC),
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.8,
+            fontSize: 16,
+            fontWeight: FontWeight.w900,
           ),
         ),
         centerTitle: true,
@@ -107,7 +107,7 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
             )
           : RefreshIndicator(
               color: const Color(0xFF10B981),
-              backgroundColor: const Color(0xFF1E293B),
+              backgroundColor: const Color(0xFF131D2E),
               onRefresh: _loadSessions,
               child: _sessions.isEmpty
                   ? _buildEmptyState()
@@ -137,9 +137,9 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF161F30),
+        color: const Color(0xFF131D2E),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF10B981).withOpacity(0.4)),
+        border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.4)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -161,7 +161,7 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
               ),
             ],
           ),
-          Container(width: 1, height: 36, color: const Color(0xFF334155)),
+          Container(width: 1, height: 36, color: const Color(0xFF233352)),
           Column(
             children: [
               Text(
@@ -192,7 +192,7 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
         const Icon(
           Icons.sports_soccer_outlined,
           size: 64,
-          color: Color(0xFF334155),
+          color: Color(0xFF283856),
         ),
         const SizedBox(height: 16),
         const Text(
@@ -206,7 +206,7 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Hãy hoàn thành một bài tập Drill Timer và lưu lên Cloud để xem lại tại đây.',
+          'Hãy hoàn thành một bài tập và lưu kết quả để xem lại tại đây.',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: Color(0xFF94A3B8),
@@ -221,9 +221,9 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
+        color: const Color(0xFF131D2E),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF334155)),
+        border: Border.all(color: const Color(0xFF283856)),
       ),
       child: Row(
         children: [
@@ -231,7 +231,7 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
             width: 46,
             height: 46,
             decoration: BoxDecoration(
-              color: const Color(0xFF10B981).withOpacity(0.15),
+              color: const Color(0xFF10B981).withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(

@@ -63,7 +63,7 @@ class _DrillTimerScreenState extends State<DrillTimerScreen> {
     final shouldExit = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: const Color(0xFF131D2E),
         title: const Text(
           'Thoát phiên tập?',
           style: TextStyle(color: Color(0xFFF8FAFC), fontWeight: FontWeight.w700),
@@ -101,7 +101,7 @@ class _DrillTimerScreenState extends State<DrillTimerScreen> {
     final shouldFinish = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF1E293B),
+        backgroundColor: const Color(0xFF131D2E),
         title: const Text(
           'Kết thúc sớm buổi tập?',
           style: TextStyle(color: Color(0xFFF8FAFC), fontWeight: FontWeight.w700),
@@ -149,9 +149,10 @@ class _DrillTimerScreenState extends State<DrillTimerScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF0D1117),
+        backgroundColor: const Color(0xFF0A0E17),
         appBar: AppBar(
-          backgroundColor: const Color(0xFF0D1117),
+          backgroundColor: const Color(0xFF131C2E),
+          foregroundColor: const Color(0xFFF8FAFC),
           elevation: 0,
           leading: IconButton(
             icon: const Icon(
@@ -169,8 +170,8 @@ class _DrillTimerScreenState extends State<DrillTimerScreen> {
             widget.drill.title,
             style: const TextStyle(
               color: Color(0xFFF8FAFC),
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
             ),
           ),
           centerTitle: true,
@@ -219,9 +220,9 @@ class _DrillTimerScreenState extends State<DrillTimerScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B),
+        color: const Color(0xFF131D2E),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF334155), width: 1),
+        border: Border.all(color: const Color(0xFF283856), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -231,7 +232,7 @@ class _DrillTimerScreenState extends State<DrillTimerScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF10B981).withOpacity(0.15),
+                  color: const Color(0xFF10B981).withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(

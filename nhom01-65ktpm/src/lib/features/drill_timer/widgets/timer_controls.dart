@@ -171,9 +171,9 @@ class _SecondaryCircleButton extends StatelessWidget {
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: const Color(0xFF1E293B),
+        color: const Color(0xFF131D2E),
         shape: const CircleBorder(
-          side: BorderSide(color: Color(0xFF334155), width: 1.5),
+          side: BorderSide(color: Color(0xFF283856), width: 1.5),
         ),
         child: InkWell(
           onTap: onPressed,

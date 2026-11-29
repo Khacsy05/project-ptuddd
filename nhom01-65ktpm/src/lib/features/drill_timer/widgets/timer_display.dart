@@ -56,10 +56,10 @@ class TimerDisplay extends StatelessWidget {
       height: 260,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: const Color(0xFF161F30),
+        color: const Color(0xFF131D2E),
         boxShadow: [
           BoxShadow(
-            color: activeColor.withOpacity(0.18),
+            color: activeColor.withValues(alpha: 0.18),
             blurRadius: 28,
             spreadRadius: 4,
           ),
@@ -75,7 +75,7 @@ class TimerDisplay extends StatelessWidget {
               value: progress,
               strokeWidth: 12,
               strokeCap: StrokeCap.round,
-              backgroundColor: const Color(0xFF1E293B),
+              backgroundColor: const Color(0xFF233352),
               valueColor: AlwaysStoppedAnimation<Color>(activeColor),
             ),
           ),
@@ -88,10 +88,10 @@ class TimerDisplay extends StatelessWidget {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: activeColor.withOpacity(0.15),
+                  color: activeColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: activeColor.withOpacity(0.5),
+                    color: activeColor.withValues(alpha: 0.5),
                     width: 1,
                   ),
                 ),

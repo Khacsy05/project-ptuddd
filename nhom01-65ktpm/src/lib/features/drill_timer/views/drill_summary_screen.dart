@@ -43,7 +43,7 @@ class _DrillSummaryScreenState extends State<DrillSummaryScreen> {
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Đã lưu kết quả buổi tập lên Supabase Cloud!'),
+          content: Text('Đã lưu kết quả buổi tập thành công!'),
           backgroundColor: Color(0xFF10B981),
         ),
       );
@@ -67,18 +67,18 @@ class _DrillSummaryScreenState extends State<DrillSummaryScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0D1117),
+      backgroundColor: const Color(0xFF0A0E17),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0D1117),
+        backgroundColor: const Color(0xFF131C2E),
+        foregroundColor: const Color(0xFFF8FAFC),
         elevation: 0,
         automaticallyImplyLeading: false,
         title: const Text(
           'HOÀN THÀNH PHIÊN TẬP',
           style: TextStyle(
             color: Color(0xFFF8FAFC),
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.8,
+            fontSize: 16,
+            fontWeight: FontWeight.w900,
           ),
         ),
         centerTitle: true,
@@ -94,7 +94,7 @@ class _DrillSummaryScreenState extends State<DrillSummaryScreen> {
                 height: 110,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFF10B981).withOpacity(0.15),
+                  color: const Color(0xFF10B981).withValues(alpha: 0.15),
                   border: Border.all(
                     color: const Color(0xFF10B981),
                     width: 2.5,
@@ -130,9 +130,9 @@ class _DrillSummaryScreenState extends State<DrillSummaryScreen> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1E293B),
+                  color: const Color(0xFF131D2E),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF334155)),
+                  border: Border.all(color: const Color(0xFF283856)),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -146,7 +146,7 @@ class _DrillSummaryScreenState extends State<DrillSummaryScreen> {
                     Container(
                       width: 1,
                       height: 44,
-                      color: const Color(0xFF334155),
+                      color: const Color(0xFF233352),
                     ),
                     _buildStatItem(
                       Icons.repeat_rounded,
@@ -179,18 +179,18 @@ class _DrillSummaryScreenState extends State<DrillSummaryScreen> {
                         ),
                   label: Text(
                     _isSaved
-                        ? 'ĐÃ LƯU LÊN CLOUD'
-                        : (_isSaving ? 'ĐANG LƯU...' : 'LƯU KẾT QUẢ LÊN CLOUD'),
+                        ? 'ĐÃ LƯU KẾT QUẢ'
+                        : (_isSaving ? 'ĐANG LƯU...' : 'LƯU KẾT QUẢ TẬP LUYỆN'),
                     style: const TextStyle(
                       color: Color(0xFF000000),
                       fontSize: 15,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF22C55E),
+                    backgroundColor: const Color(0xFF10B981),
                     disabledBackgroundColor:
-                        const Color(0xFF10B981).withOpacity(0.5),
+                        const Color(0xFF10B981).withValues(alpha: 0.5),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -204,7 +204,7 @@ class _DrillSummaryScreenState extends State<DrillSummaryScreen> {
                 child: OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF334155)),
+                    side: const BorderSide(color: Color(0xFF283856)),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
