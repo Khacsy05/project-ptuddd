@@ -7,6 +7,7 @@ import '../models/player_profile_model.dart';
 import 'profile_screen.dart';
 import 'login_screen.dart';
 import 'match_journal_screen.dart';
+import 'analytics_screen.dart';
 
 /// Neon Pitch UI Deluxe (Pro Athlete Level):
 /// Background: Deep Pitch Radial Dark #0A0E17 -> #0D1117
@@ -14,7 +15,8 @@ import 'match_journal_screen.dart';
 /// Accents: Pitch Neon #10B981, Sky Pulse #38BDF8, Flame Amber #F59E0B
 /// Typography: Energetic, athletic badges, responsive & overflow-proof
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  final void Function(int tabIndex)? onNavigateToTab;
+  const DashboardScreen({super.key, this.onNavigateToTab});
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -1046,10 +1048,14 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                 trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF94A3B8)),
                 onTap: () {
                   Navigator.pop(ctx);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const ProfileScreen()),
-                  ).then((_) => _loadProfileData());
+                  if (widget.onNavigateToTab != null) {
+                    widget.onNavigateToTab!(3);
+                  } else {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const ProfileScreen()),
+                    ).then((_) => _loadProfileData());
+                  }
                 },
               ),
 
@@ -1067,10 +1073,39 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                 trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF94A3B8)),
                 onTap: () {
                   Navigator.pop(ctx);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const MatchJournalScreen()),
-                  );
+                  if (widget.onNavigateToTab != null) {
+                    widget.onNavigateToTab!(1);
+                  } else {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const MatchJournalScreen()),
+                    );
+                  }
+                },
+              ),
+
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.insights, color: Color(0xFF38BDF8), size: 20),
+                ),
+                title: const Text('Thống kê phong độ & Lưới nhiệt', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFF8FAFC), fontSize: 14)),
+                trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF94A3B8)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  if (widget.onNavigateToTab != null) {
+                    widget.onNavigateToTab!(2);
+                  } else {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const AnalyticsScreen()),
+                    );
+                  }
                 },
               ),
 
@@ -1396,6 +1431,52 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                       ],
                     ),
                   ],
+                ),
+                const SizedBox(height: 12),
+
+                // Lối tắt mở Thống kê Phong độ & Lưới nhiệt Heatmap
+                InkWell(
+                  onTap: () {
+                    if (widget.onNavigateToTab != null) {
+                      widget.onNavigateToTab!(2);
+                    } else {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const AnalyticsScreen()),
+                      );
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          const Color(0xFF10B981).withValues(alpha: 0.15),
+                          const Color(0xFF38BDF8).withValues(alpha: 0.10),
+                        ],
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.insights, color: Color(0xFF10B981), size: 16),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Xem Biểu đồ thể lực 7 ngày & Lưới nhiệt Heatmap',
+                            style: TextStyle(
+                              color: Color(0xFFF1F5F9),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        Icon(Icons.arrow_forward_ios, color: Color(0xFF10B981), size: 12),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
