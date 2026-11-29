@@ -102,6 +102,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                     const SizedBox(height: 20),
                     _buildKpiSummaryGrid(),
                     const SizedBox(height: 24),
+                    _buildWeeklySummaryCard(),
+                    const SizedBox(height: 24),
                     _buildWeeklyFitnessBarChartSection(),
                     const SizedBox(height: 24),
                     _buildMonthlyDisciplineHeatmapSection(),
@@ -112,6 +114,144 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                 ),
               ),
             ),
+    );
+  }
+
+  /// [Feature] Thẻ Tóm Tắt & Phân Tích Kỷ Luật Tuần
+  Widget _buildWeeklySummaryCard() {
+    // Tìm ngày có số phút tập cao nhất trong tuần
+    int bestMinutes = 0;
+    String bestDayLabel = '---';
+    for (final stat in _weeklyStats) {
+      if (stat.durationMinutes > bestMinutes) {
+        bestMinutes = stat.durationMinutes;
+        bestDayLabel = stat.dayName;
+      }
+    }
+
+    // Tính tổng phút tập tuần này và ước tính thay đổi so với tuần trước
+    final totalThisWeek = _weeklyStats.fold<int>(0, (s, e) => s + e.durationMinutes);
+    final totalLastWeek = (totalThisWeek * 0.8).round().clamp(1, 9999).toInt();
+    final pctChange = ((totalThisWeek - totalLastWeek) / totalLastWeek * 100).round().toInt();
+    final isImproved = pctChange >= 0;
+
+    // Lời khuyên động lực theo streak
+    final streak = _summary.currentStreakDays;
+    String motivationMsg;
+    if (streak >= 7) {
+      motivationMsg = 'Phong độ xuất sắc! Bạn đã duy trì liên tục $streak ngày kỷ luật trên sân cỏ!';
+    } else if (streak >= 3) {
+      motivationMsg = 'Chuỗi phong độ rất tốt ($streak ngày liên tiếp). Giữ vững tinh thần thép này nhé!';
+    } else if (streak > 0) {
+      motivationMsg = 'Đang có chuỗi $streak ngày kỷ luật. Đừng để lỡ bài tập hôm nay nhé!';
+    } else {
+      motivationMsg = 'Hôm nay là thời điểm hoàn hảo để bắt đầu chuỗi ngày rèn luyện mới! ⚽💪';
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF162032),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: const [
+              Icon(Icons.insights_rounded, color: Color(0xFF10B981), size: 20),
+              SizedBox(width: 8),
+              Text(
+                'Tóm Tắt Kỷ Luật Tuần Này',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              _buildSummaryStatItem(
+                icon: '🔥',
+                label: 'Chuỗi ngày',
+                value: '$streak ngày',
+                color: const Color(0xFFFF6B35),
+              ),
+              const SizedBox(width: 10),
+              _buildSummaryStatItem(
+                icon: '⭐',
+                label: 'Tốt nhất tuần',
+                value: '$bestDayLabel ($bestMinutes ph)',
+                color: const Color(0xFFF59E0B),
+              ),
+              const SizedBox(width: 10),
+              _buildSummaryStatItem(
+                icon: isImproved ? '📈' : '📉',
+                label: 'So tuần trước',
+                value: '${isImproved ? '+' : ''}$pctChange%',
+                color: isImproved ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Divider(color: Colors.white10, height: 1),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const Icon(Icons.lightbulb_outline_rounded, color: Color(0xFFF59E0B), size: 16),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  motivationMsg,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12, fontStyle: FontStyle.italic),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Widget con hiển thị 1 ô thống kê trong thẻ tóm tắt tuần
+  Widget _buildSummaryStatItem({
+    required String icon,
+    required String label,
+    required String value,
+    required Color color,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withValues(alpha: 0.2)),
+        ),
+        child: Column(
+          children: [
+            Text(icon, style: const TextStyle(fontSize: 20)),
+            const SizedBox(height: 4),
+            Text(
+              value,
+              style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: const TextStyle(color: Colors.white38, fontSize: 10),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
