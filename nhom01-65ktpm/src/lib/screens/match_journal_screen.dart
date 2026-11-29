@@ -23,6 +23,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
   String? _error;
 
   String _filterType = 'Tất cả'; // Tất cả, Trận đấu, Buổi tập
+  String _dateFilter = 'Mọi lúc'; // Mọi lúc, 7 ngày, 30 ngày
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
   final PageController _pageController = PageController();
@@ -201,6 +202,8 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
                           ),
                           const SizedBox(height: 10),
                           _buildSlidingTabs(),
+                          const SizedBox(height: 8),
+                          _buildDateFilter(),
                         ],
                       ),
                     ),
@@ -312,8 +315,47 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
     );
   }
 
+  Widget _buildDateFilter() {
+    return Row(
+      children: [
+        const Icon(Icons.calendar_month, size: 16, color: Color(0xFF94A3B8)),
+        const SizedBox(width: 8),
+        const Text('Thời gian:', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+        const SizedBox(width: 8),
+        for (final option in ['Mọi lúc', '7 ngày', '30 ngày']) ...[
+          if (option != 'Mọi lúc') const SizedBox(width: 6),
+          ChoiceChip(
+            label: Text(option),
+            selected: _dateFilter == option,
+            showCheckmark: false,
+            visualDensity: VisualDensity.compact,
+            selectedColor: const Color(0xFF10B981),
+            backgroundColor: const Color(0xFF131D2E),
+            side: BorderSide(
+              color: _dateFilter == option ? const Color(0xFF10B981) : const Color(0xFF283856),
+            ),
+            labelStyle: TextStyle(
+              color: _dateFilter == option ? Colors.black : const Color(0xFF94A3B8),
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+            onSelected: (_) => setState(() => _dateFilter = option),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildJournalListView(List<MatchJournal> sourceItems) {
+    final cutoff = switch (_dateFilter) {
+      '7 ngày' => DateTime.now().subtract(const Duration(days: 7)),
+      '30 ngày' => DateTime.now().subtract(const Duration(days: 30)),
+      _ => null,
+    };
     final list = sourceItems.where((item) {
+      if (cutoff != null && item.date.isBefore(DateTime(cutoff.year, cutoff.month, cutoff.day))) {
+        return false;
+      }
       if (_searchQuery.trim().isNotEmpty) {
         final q = _searchQuery.toLowerCase();
         final matchReview = (item.reviewContent ?? '').toLowerCase().contains(q);
