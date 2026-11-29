@@ -393,7 +393,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
       _ => null,
     };
     final list = sourceItems.where((item) {
-      if (_needsReviewOnly && (item.rating < 1 || item.rating > 2)) {
+      if (_needsReviewOnly && !item.needsReview) {
         return false;
       }
       if (cutoff != null && item.date.isBefore(DateTime(cutoff.year, cutoff.month, cutoff.day))) {
