@@ -10,17 +10,33 @@ class DrillRepository {
     return [..._customDrills, ...DrillPresets.defaultDrills];
   }
 
+  static String _normalizeVietnamese(String input) {
+    const withAccents =
+        'àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ';
+    const withoutAccents =
+        'aaaaaaaaaaaaaaaaaeeeeeeeeeeeiiiiiooooooooooooooooouuuuuuuuuuuyyyyyd';
+
+    final lower = input.toLowerCase().trim();
+    final buffer = StringBuffer();
+    for (int i = 0; i < lower.length; i++) {
+      final char = lower[i];
+      final index = withAccents.indexOf(char);
+      buffer.write(index != -1 ? withoutAccents[index] : char);
+    }
+    return buffer.toString();
+  }
+
   static List<DrillItem> filterDrills({
     required String category,
     String query = '',
   }) {
-    final normalizedQuery = query.trim().toLowerCase();
+    final normalizedQuery = _normalizeVietnamese(query);
     return getAllDrills().where((drill) {
       final matchesCategory =
           category == 'Tất cả' || drill.category == category;
-      final matchesQuery = normalizedQuery.isEmpty ||
-          drill.title.toLowerCase().contains(normalizedQuery) ||
-          drill.description.toLowerCase().contains(normalizedQuery);
+      final normalizedTitle = _normalizeVietnamese(drill.title);
+      final matchesQuery =
+          normalizedQuery.isEmpty || normalizedTitle.contains(normalizedQuery);
       return matchesCategory && matchesQuery;
     }).toList();
   }

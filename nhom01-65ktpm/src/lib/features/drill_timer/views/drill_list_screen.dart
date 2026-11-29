@@ -151,7 +151,7 @@ class _DrillListScreenState extends State<DrillListScreen> {
               onChanged: (val) => setState(() => _searchQuery = val),
               style: const TextStyle(color: Color(0xFFF8FAFC), fontSize: 13),
               decoration: InputDecoration(
-                hintText: 'Tìm kiếm bài tập...',
+                hintText: 'Tìm kiếm theo tên bài tập...',
                 hintStyle: const TextStyle(color: Color(0xFF64748B)),
                 prefixIcon: const Icon(
                   Icons.search,
