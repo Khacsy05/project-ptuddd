@@ -13,6 +13,16 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
   final DrillCloudService _cloudService = DrillCloudService();
   List<DrillSession> _sessions = [];
   bool _isLoading = true;
+  String _dateFilter = 'Mọi lúc';
+
+  static const List<String> _dateFilters = ['Mọi lúc', '7 ngày', '30 ngày'];
+
+  List<DrillSession> get _filteredSessions {
+    if (_dateFilter == 'Mọi lúc') return _sessions;
+    final days = _dateFilter == '7 ngày' ? 7 : 30;
+    final cutoff = DateTime.now().subtract(Duration(days: days));
+    return _sessions.where((s) => s.createdAt.isAfter(cutoff)).toList();
+  }
 
   @override
   void initState() {
@@ -73,8 +83,8 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
     }
   }
 
-  int get _totalMinutes =>
-      _sessions.fold<int>(0, (sum, item) => sum + item.durationMinutes);
+  int get _totalMinutes => _filteredSessions.fold<int>(
+      0, (sum, item) => sum + item.durationMinutes);
 
   @override
   Widget build(BuildContext context) {
@@ -113,18 +123,30 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
                   ? _buildEmptyState()
                   : Column(
                       children: [
-                        _buildSummaryHeader(),
+                        _buildSummaryHeader(_filteredSessions.length),
+                        _buildDateFilterBar(),
                         Expanded(
-                          child: ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                            itemCount: _sessions.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 12),
-                            itemBuilder: (context, index) {
-                              final session = _sessions[index];
-                              return _buildSessionCard(session);
-                            },
-                          ),
+                          child: _filteredSessions.isEmpty
+                              ? const Center(
+                                  child: Text(
+                                    'Không có phiên tập trong khoảng thời gian này',
+                                    style: TextStyle(
+                                      color: Color(0xFF94A3B8),
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                )
+                              : ListView.separated(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                                  itemCount: _filteredSessions.length,
+                                  separatorBuilder: (_, __) =>
+                                      const SizedBox(height: 12),
+                                  itemBuilder: (context, index) {
+                                    final session = _filteredSessions[index];
+                                    return _buildSessionCard(session);
+                                  },
+                                ),
                         ),
                       ],
                     ),
@@ -132,9 +154,42 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
     );
   }
 
-  Widget _buildSummaryHeader() {
+  Widget _buildDateFilterBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Row(
+        children: _dateFilters.map((filter) {
+          final isSelected = filter == _dateFilter;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(filter),
+              selected: isSelected,
+              onSelected: (_) => setState(() => _dateFilter = filter),
+              backgroundColor: const Color(0xFF131D2E),
+              selectedColor: const Color(0xFF10B981),
+              labelStyle: TextStyle(
+                color: isSelected
+                    ? const Color(0xFF000000)
+                    : const Color(0xFFF8FAFC),
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
+              side: BorderSide(
+                color: isSelected
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFF283856),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildSummaryHeader(int sessionCount) {
     return Container(
-      margin: const EdgeInsets.all(16),
+      margin: const EdgeInsets.fromLTRB(16, 16, 16, 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFF131D2E),
@@ -147,7 +202,7 @@ class _DrillHistoryScreenState extends State<DrillHistoryScreen> {
           Column(
             children: [
               Text(
-                '${_sessions.length}',
+                '$sessionCount',
                 style: const TextStyle(
                   color: Color(0xFF10B981),
                   fontSize: 22,
