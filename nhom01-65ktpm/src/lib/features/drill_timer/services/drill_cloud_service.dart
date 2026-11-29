@@ -34,4 +34,33 @@ class DrillCloudService {
 
     return DrillSession.fromSupabaseMap(row);
   }
+
+  Future<List<DrillSession>> fetchSessions() async {
+    final userId = currentUserId;
+    if (userId == null || userId.isEmpty) {
+      return [];
+    }
+
+    final rows = await _client
+        .from('training_drills_sessions')
+        .select()
+        .eq('user_id', userId)
+        .order('created_at', ascending: false);
+
+    return (rows as List)
+        .map((row) => DrillSession.fromSupabaseMap(row as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> deleteSession(int sessionId) async {
+    await _client
+        .from('training_drills_sessions')
+        .delete()
+        .eq('id', sessionId);
+  }
+
+  Future<int> getTotalMinutesTrained() async {
+    final sessions = await fetchSessions();
+    return sessions.fold<int>(0, (sum, item) => sum + item.durationMinutes);
+  }
 }
