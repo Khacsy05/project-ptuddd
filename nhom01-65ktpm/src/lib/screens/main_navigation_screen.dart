@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
+import '../features/drill_timer/views/drill_list_screen.dart';
 import 'dashboard_screen.dart';
 import 'match_journal_screen.dart';
 import 'analytics_screen.dart';
 import 'profile_screen.dart';
 
-/// Màn hình điều hướng chính (Main Navigation Shell - 4 Tab)
-/// Thiết kế chuẩn UX Mobile Athletic cho Baller Discipline:
-/// - Tab 1: Kỷ luật (Dashboard thói quen & phiên tập)
-/// - Tab 2: Nhật ký (Match Journal & hiệu suất thi đấu)
-/// - Tab 3: Thống kê (Analytics - Biểu đồ cột 7 ngày, Heatmap tháng, KPIs phong độ)
-/// - Tab 4: Hồ sơ (Baller Profile cá nhân & Cài đặt thông báo nhắc lịch ra sân)
+/// Màn hình điều hướng chính (Main Navigation Shell - 5 Tab)
+/// Thiết kế chuẩn UX Mobile Athletic cho Baller Discipline đầy đủ 5 phân hệ:
+/// - Tab 1: Kỷ luật (Dashboard thói quen & Streak 🔥 - Phân hệ 2: Nguyễn Khắc Sỹ)
+/// - Tab 2: Phiên tập (Bộ đếm phiên tập & Drill Timer - Phân hệ 3: Bùi Đức Hiệp)
+/// - Tab 3: Nhật ký (Match Journal & hiệu suất thi đấu - Phân hệ 4: Hà Văn Phong)
+/// - Tab 4: Thống kê (Analytics - Biểu đồ cột 7 ngày & Heatmap - Phân hệ 5: Nguyễn Hồng Thái)
+/// - Tab 5: Hồ sơ (Baller Profile cá nhân & Cài đặt - Phân hệ 1: Nguyễn Minh Đức)
 class MainNavigationScreen extends StatefulWidget {
   final int initialIndex;
   final List<Widget>? testTabs;
@@ -25,6 +27,8 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   late int _currentIndex;
+  int _analyticsReloadCounter = 0;
+  int _journalReloadCounter = 0;
 
   @override
   void initState() {
@@ -36,6 +40,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     if (_currentIndex != index) {
       setState(() {
         _currentIndex = index;
+        if (index == 3) _analyticsReloadCounter++;
+        if (index == 2) _journalReloadCounter++;
       });
     }
   }
@@ -49,11 +55,13 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         children: widget.testTabs ?? [
           // Tab 0: Kỷ luật bài tập
           DashboardScreen(onNavigateToTab: _onTabSelected),
-          // Tab 1: Nhật ký trận đấu
-          const MatchJournalScreen(),
-          // Tab 2: Thống kê phong độ & Báo cáo thể lực (Tab riêng chuyên biệt)
-          const AnalyticsScreen(),
-          // Tab 3: Hồ sơ cầu thủ & Cài đặt
+          // Tab 1: Bộ đếm phiên tập (Drill Timer)
+          const DrillListScreen(),
+          // Tab 2: Nhật ký trận đấu
+          MatchJournalScreen(key: ValueKey('journal_tab_$_journalReloadCounter')),
+          // Tab 3: Thống kê phong độ & Báo cáo thể lực (Tự động cập nhật khi chuyển tab)
+          AnalyticsScreen(key: ValueKey('analytics_tab_$_analyticsReloadCounter')),
+          // Tab 4: Hồ sơ cầu thủ & Cài đặt
           ProfileScreen(onNavigateToTab: _onTabSelected),
         ],
       ),
@@ -119,6 +127,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   selectedIcon: Icon(Icons.sports_soccer),
                   label: 'Kỷ luật',
                   tooltip: 'Giáo án kỷ luật bài tập',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.timer_outlined),
+                  selectedIcon: Icon(Icons.timer_rounded),
+                  label: 'Phiên tập',
+                  tooltip: 'Bộ đếm phiên tập & Bấm giờ drill',
                 ),
                 NavigationDestination(
                   icon: Icon(Icons.menu_book_outlined),

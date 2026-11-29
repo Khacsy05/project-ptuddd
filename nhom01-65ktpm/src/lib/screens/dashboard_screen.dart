@@ -3,6 +3,7 @@ import '../models/habit_model.dart';
 import '../models/habit_preset.dart';
 import '../services/auth_service.dart';
 import '../services/profile_service.dart';
+import '../services/habit_service.dart';
 import '../models/player_profile_model.dart';
 import 'profile_screen.dart';
 import 'login_screen.dart';
@@ -23,15 +24,24 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProviderStateMixin {
+class _DashboardScreenState extends State<DashboardScreen>
+    with SingleTickerProviderStateMixin {
   final AuthService _authService = AuthService();
   final ProfileService _profileService = ProfileService();
 
   PlayerProfileModel? _userProfile;
 
-  // Streak ngày kỷ luật
-  final int _streakDays = 7;
+  final HabitService _habitService = HabitService();
+  DateTime _selectedDate = DateTime.now();
+  DateTime get currentSelectedDate => _selectedDate;
+  int _streakDays = 7;
   bool _checkedInToday = false;
+  bool _isLoadingHabits = false;
+  bool _hasCelebratedToday = false;
+  Set<String> _completedDatesInWeek = {};
+  String _searchQuery = '';
+  String _filterStatus = 'all'; // 'all', 'pending', 'done'
+  late final TextEditingController _searchController = TextEditingController();
 
   // Tab controller 3 nhóm
   late TabController _tabController;
@@ -99,7 +109,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     HabitModel(
       id: '6',
       title: 'Giãn cơ Foam Roller sau tập',
-      description: 'Thả lỏng cơ đùi trước, bắp chuối và gân kheo tránh chấn thương',
+      description:
+          'Thả lỏng cơ đùi trước, bắp chuối và gân kheo tránh chấn thương',
       category: HabitCategory.fitness,
       type: HabitType.qualitative,
       targetValue: 1,
@@ -148,14 +159,98 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
-    _loadProfileData();
-    _checkStreakStatus();
+    _loadInitialData();
   }
 
   @override
   void dispose() {
     _tabController.dispose();
+    _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadInitialData() async {
+    await _loadProfileData();
+    await _loadHabitsAndStreak();
+  }
+
+  Future<void> _loadHabitsAndStreak() async {
+    final user = _authService.currentUser;
+    if (user != null) {
+      setState(() => _isLoadingHabits = true);
+      try {
+        final habits =
+            await _habitService.getHabitsForDate(user.id, currentSelectedDate);
+        final streak = await _habitService.calculateStreak(user.id);
+
+        final now = DateTime.now();
+        final startOfWeek = DateTime(now.year, now.month, now.day)
+            .subtract(Duration(days: now.weekday - 1));
+        final endOfWeek = startOfWeek.add(const Duration(days: 6));
+        final completedDates = await _habitService.getCompletedDatesInWeek(
+            user.id, startOfWeek, endOfWeek);
+
+        if (mounted) {
+          setState(() {
+            _habits.clear();
+            _habits.addAll(habits);
+            _streakDays = streak > 0 ? streak : _streakDays;
+            _completedDatesInWeek = completedDates;
+            _isLoadingHabits = false;
+            _checkStreakStatus();
+          });
+        }
+      } catch (e) {
+        if (mounted) setState(() => _isLoadingHabits = false);
+      }
+    } else {
+      _checkStreakStatus();
+    }
+  }
+
+  Future<void> _refreshStreakCache() async {
+    final user = _authService.currentUser;
+    if (user != null) {
+      final streak = await _habitService.calculateStreak(user.id);
+      final now = DateTime.now();
+      final startOfWeek = DateTime(now.year, now.month, now.day)
+          .subtract(Duration(days: now.weekday - 1));
+      final endOfWeek = startOfWeek.add(const Duration(days: 6));
+      final completedDates = await _habitService.getCompletedDatesInWeek(
+          user.id, startOfWeek, endOfWeek);
+      if (mounted) {
+        setState(() {
+          _streakDays = streak > 0 ? streak : _streakDays;
+          _completedDatesInWeek = completedDates;
+        });
+      }
+    }
+  }
+
+  Future<void> _changeSelectedDate(DateTime date) async {
+    setState(() {
+      _selectedDate = date;
+      _isLoadingHabits = true;
+    });
+    final user = _authService.currentUser;
+    if (user != null) {
+      try {
+        final habits =
+            await _habitService.getHabitsForDate(user.id, currentSelectedDate);
+        if (mounted) {
+          setState(() {
+            _habits.clear();
+            _habits.addAll(habits);
+            _isLoadingHabits = false;
+            _checkStreakStatus();
+          });
+        }
+      } catch (_) {
+        if (mounted) setState(() => _isLoadingHabits = false);
+      }
+    } else {
+      setState(() => _isLoadingHabits = false);
+    }
   }
 
   void _checkStreakStatus() {
@@ -175,7 +270,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     }
   }
 
-  void _toggleHabit(HabitModel habit) {
+  Future<void> _toggleHabit(HabitModel habit) async {
     setState(() {
       habit.isCompletedToday = !habit.isCompletedToday;
       if (habit.isCompletedToday) {
@@ -186,6 +281,21 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
       _checkStreakStatus();
     });
 
+    final user = _authService.currentUser;
+    if (user != null) {
+      await _habitService.logProgress(
+        userId: user.id,
+        habitId: habit.id,
+        date: currentSelectedDate,
+        actualValue: habit.currentValue,
+        isCompleted: habit.isCompletedToday,
+      );
+      _refreshStreakCache();
+    }
+
+    _checkCelebration();
+
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(
@@ -208,36 +318,149 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                 habit.isCompletedToday
                     ? 'Xuất sắc! Đã hoàn thành: ${habit.title}'
                     : 'Đã hoàn tác: ${habit.title}',
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                 overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
         ),
-        backgroundColor: habit.isCompletedToday ? const Color(0xFF059669) : const Color(0xFF1E293B),
+        backgroundColor: habit.isCompletedToday
+            ? const Color(0xFF059669)
+            : const Color(0xFF1E293B),
         behavior: SnackBarBehavior.floating,
         duration: const Duration(milliseconds: 1800),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: habit.isCompletedToday ? const Color(0xFF10B981) : const Color(0xFF38BDF8)),
+          side: BorderSide(
+              color: habit.isCompletedToday
+                  ? const Color(0xFF10B981)
+                  : const Color(0xFF38BDF8)),
         ),
       ),
     );
   }
 
-  void _increaseProgress(HabitModel habit) {
+  Future<void> _changeProgress(HabitModel habit, double delta) async {
     setState(() {
-      if (habit.unit == 'km' || habit.unit == 'lít') {
-        habit.currentValue = (habit.currentValue + 0.5).clamp(0.0, habit.targetValue * 2);
-      } else {
-        habit.currentValue = (habit.currentValue + 10).clamp(0.0, habit.targetValue * 2);
-      }
-
+      habit.currentValue =
+          (habit.currentValue + delta).clamp(0.0, habit.targetValue * 2);
       if (habit.currentValue >= habit.targetValue) {
         habit.isCompletedToday = true;
+      } else {
+        habit.isCompletedToday = false;
       }
       _checkStreakStatus();
     });
+
+    final user = _authService.currentUser;
+    if (user != null) {
+      await _habitService.logProgress(
+        userId: user.id,
+        habitId: habit.id,
+        date: currentSelectedDate,
+        actualValue: habit.currentValue,
+        isCompleted: habit.isCompletedToday,
+      );
+      _refreshStreakCache();
+    }
+
+    _checkCelebration();
+  }
+
+  void _checkCelebration() {
+    final completedCount = _habits.where((h) => h.isCompletedToday).length;
+    final totalCount = _habits.length;
+    if (totalCount > 0 &&
+        completedCount == totalCount &&
+        !_hasCelebratedToday) {
+      _hasCelebratedToday = true;
+      _showGoalCelebrationDialog();
+    }
+  }
+
+  void _showGoalCelebrationDialog() {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF131D2E),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: const BorderSide(color: Color(0xFF10B981), width: 1.5),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF10B981), Color(0xFF059669)],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.5),
+                    blurRadius: 20,
+                  ),
+                ],
+              ),
+              child: const Icon(Icons.emoji_events_rounded,
+                  color: Colors.black, size: 44),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'CHIẾN BINH SÂN CỎ!',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFFF8FAFC),
+                letterSpacing: 1.0,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Bạn đã hoàn thành 100% mục tiêu kỷ luật ngày hôm nay!\nChuỗi rèn luyện đạt $_streakDays ngày liên tiếp 🔥',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 13,
+                color: Color(0xFF94A3B8),
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF10B981),
+                foregroundColor: Colors.black,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              ),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text(
+                'TIẾP TỤC DUY TRÌ PHONG ĐỘ',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  double _getQuickStep(HabitModel habit) {
+    if (habit.unit == 'km') return 1.0;
+    if (habit.unit == 'lít') return 0.5;
+    if (habit.unit == 'phút') return 5.0;
+    if (habit.targetValue >= 100) return 50.0;
+    if (habit.targetValue >= 20) return 5.0;
+    return 1.0;
+  }
+
+  String _formatStep(double step) {
+    return step % 1 == 0 ? step.toInt().toString() : step.toString();
   }
 
   void _deleteHabit(HabitModel habit) {
@@ -255,7 +478,10 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
             SizedBox(width: 8),
             Text(
               'Xóa bài tập',
-              style: TextStyle(color: Color(0xFFF8FAFC), fontWeight: FontWeight.w800, fontSize: 18),
+              style: TextStyle(
+                  color: Color(0xFFF8FAFC),
+                  fontWeight: FontWeight.w800,
+                  fontSize: 18),
             ),
           ],
         ),
@@ -266,23 +492,31 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('HỦY BỎ', style: TextStyle(color: Color(0xFF94A3B8), fontWeight: FontWeight.w600)),
+            child: const Text('HỦY BỎ',
+                style: TextStyle(
+                    color: Color(0xFF94A3B8), fontWeight: FontWeight.w600)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFFEF4444),
               foregroundColor: Colors.white,
               elevation: 4,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: () {
               setState(() {
                 _habits.removeWhere((item) => item.id == habit.id);
                 _checkStreakStatus();
               });
+              final user = _authService.currentUser;
+              if (user != null) {
+                _habitService.deleteHabit(habit.id);
+              }
               Navigator.pop(ctx);
             },
-            child: const Text('XÁC NHẬN XÓA', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('XÁC NHẬN XÓA',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -290,14 +524,19 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
   }
 
   void _showAddEditHabitDialog([HabitModel? existingHabit]) {
-    final titleController = TextEditingController(text: existingHabit?.title ?? '');
-    final descController = TextEditingController(text: existingHabit?.description ?? '');
+    final titleController =
+        TextEditingController(text: existingHabit?.title ?? '');
+    final descController =
+        TextEditingController(text: existingHabit?.description ?? '');
     final targetController = TextEditingController(
-      text: existingHabit != null ? existingHabit.targetValue.toString() : '100',
+      text:
+          existingHabit != null ? existingHabit.targetValue.toString() : '100',
     );
-    final unitController = TextEditingController(text: existingHabit?.unit ?? 'cái');
+    final unitController =
+        TextEditingController(text: existingHabit?.unit ?? 'cái');
 
-    HabitCategory selectedCategory = existingHabit?.category ?? HabitCategory.values[_tabController.index];
+    HabitCategory selectedCategory =
+        existingHabit?.category ?? HabitCategory.values[_tabController.index];
     HabitType selectedType = existingHabit?.type ?? HabitType.quantitative;
 
     showModalBottomSheet(
@@ -330,18 +569,23 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                           Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                              color: const Color(0xFF10B981)
+                                  .withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Icon(
-                              existingHabit == null ? Icons.sports_soccer : Icons.edit,
+                              existingHabit == null
+                                  ? Icons.sports_soccer
+                                  : Icons.edit,
                               color: const Color(0xFF10B981),
                               size: 20,
                             ),
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            existingHabit == null ? 'THÊM BÀI TẬP KỶ LUẬT' : 'CHỈNH SỬA BÀI TẬP',
+                            existingHabit == null
+                                ? 'THÊM BÀI TẬP KỶ LUẬT'
+                                : 'CHỈNH SỬA BÀI TẬP',
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
@@ -366,7 +610,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                       },
                       borderRadius: BorderRadius.circular(12),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 11),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
@@ -375,11 +620,14 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                             ],
                           ),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.4)),
+                          border: Border.all(
+                              color: const Color(0xFF38BDF8)
+                                  .withValues(alpha: 0.4)),
                         ),
                         child: const Row(
                           children: [
-                            Icon(Icons.auto_awesome, color: Color(0xFF38BDF8), size: 18),
+                            Icon(Icons.auto_awesome,
+                                color: Color(0xFF38BDF8), size: 18),
                             SizedBox(width: 10),
                             Expanded(
                               child: Column(
@@ -403,114 +651,159 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                                 ],
                               ),
                             ),
-                            Icon(Icons.arrow_forward_ios, color: Color(0xFF38BDF8), size: 13),
+                            Icon(Icons.arrow_forward_ios,
+                                color: Color(0xFF38BDF8), size: 13),
                           ],
                         ),
                       ),
                     ),
                   ],
                   const SizedBox(height: 18),
-
-                  const Text('PHÂN LOẠI NHÓM', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: Color(0xFF94A3B8), letterSpacing: 0.8)),
+                  const Text('PHÂN LOẠI NHÓM',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11,
+                          color: Color(0xFF94A3B8),
+                          letterSpacing: 0.8)),
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      _buildCategoryChip('⚽ Kỹ thuật', HabitCategory.technical, selectedCategory, (cat) {
+                      _buildCategoryChip('⚽ Kỹ thuật', HabitCategory.technical,
+                          selectedCategory, (cat) {
                         setModalState(() => selectedCategory = cat);
                       }),
                       const SizedBox(width: 8),
-                      _buildCategoryChip('⚡ Thể lực', HabitCategory.fitness, selectedCategory, (cat) {
+                      _buildCategoryChip(
+                          '⚡ Thể lực', HabitCategory.fitness, selectedCategory,
+                          (cat) {
                         setModalState(() => selectedCategory = cat);
                       }),
                       const SizedBox(width: 8),
-                      _buildCategoryChip('🥗 Dinh dưỡng', HabitCategory.nutrition, selectedCategory, (cat) {
+                      _buildCategoryChip('🥗 Dinh dưỡng',
+                          HabitCategory.nutrition, selectedCategory, (cat) {
                         setModalState(() => selectedCategory = cat);
                       }),
                     ],
                   ),
                   const SizedBox(height: 16),
-
                   TextField(
                     controller: titleController,
-                    style: const TextStyle(color: Color(0xFFF8FAFC), fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                        color: Color(0xFFF8FAFC), fontWeight: FontWeight.w600),
                     decoration: InputDecoration(
                       labelText: 'Tên bài tập / Thói quen *',
-                      labelStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                      labelStyle: const TextStyle(
+                          color: Color(0xFF94A3B8), fontSize: 13),
                       hintText: 'VD: Tâng bóng 2 chân, Sút phạt 20 quả...',
                       hintStyle: const TextStyle(color: Color(0xFF475569)),
                       filled: true,
                       fillColor: const Color(0xFF0B111E),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF233352))),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF233352))),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF10B981), width: 2)),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide:
+                              const BorderSide(color: Color(0xFF233352))),
+                      enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide:
+                              const BorderSide(color: Color(0xFF233352))),
+                      focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(
+                              color: Color(0xFF10B981), width: 2)),
                     ),
                   ),
                   const SizedBox(height: 12),
-
                   TextField(
                     controller: descController,
                     style: const TextStyle(color: Color(0xFFF8FAFC)),
                     decoration: InputDecoration(
                       labelText: 'Mục tiêu & Hướng dẫn kỹ thuật',
-                      labelStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                      labelStyle: const TextStyle(
+                          color: Color(0xFF94A3B8), fontSize: 13),
                       hintText: 'VD: Rèn phản xạ đỡ bóng dính bước 1',
                       hintStyle: const TextStyle(color: Color(0xFF475569)),
                       filled: true,
                       fillColor: const Color(0xFF0B111E),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF233352))),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF233352))),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF10B981), width: 2)),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide:
+                              const BorderSide(color: Color(0xFF233352))),
+                      enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide:
+                              const BorderSide(color: Color(0xFF233352))),
+                      focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(
+                              color: Color(0xFF10B981), width: 2)),
                     ),
                   ),
                   const SizedBox(height: 16),
-
-                  const Text('CƠ CHẾ ĐO LƯỜNG', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 11, color: Color(0xFF94A3B8), letterSpacing: 0.8)),
+                  const Text('CƠ CHẾ ĐO LƯỜNG',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11,
+                          color: Color(0xFF94A3B8),
+                          letterSpacing: 0.8)),
                   const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
                         child: ChoiceChip(
-                          label: const Center(child: Text('Định lượng (Số liệu)')),
+                          label:
+                              const Center(child: Text('Định lượng (Số liệu)')),
                           selected: selectedType == HabitType.quantitative,
                           selectedColor: const Color(0xFF10B981),
                           backgroundColor: const Color(0xFF0B111E),
                           side: BorderSide(
-                            color: selectedType == HabitType.quantitative ? const Color(0xFF10B981) : const Color(0xFF233352),
+                            color: selectedType == HabitType.quantitative
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFF233352),
                           ),
                           labelStyle: TextStyle(
-                            color: selectedType == HabitType.quantitative ? Colors.black : const Color(0xFF94A3B8),
+                            color: selectedType == HabitType.quantitative
+                                ? Colors.black
+                                : const Color(0xFF94A3B8),
                             fontWeight: FontWeight.w800,
                             fontSize: 12,
                           ),
                           onSelected: (val) {
-                            if (val) setModalState(() => selectedType = HabitType.quantitative);
+                            if (val)
+                              setModalState(
+                                  () => selectedType = HabitType.quantitative);
                           },
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: ChoiceChip(
-                          label: const Center(child: Text('Định tính (Check-in)')),
+                          label:
+                              const Center(child: Text('Định tính (Check-in)')),
                           selected: selectedType == HabitType.qualitative,
                           selectedColor: const Color(0xFF38BDF8),
                           backgroundColor: const Color(0xFF0B111E),
                           side: BorderSide(
-                            color: selectedType == HabitType.qualitative ? const Color(0xFF38BDF8) : const Color(0xFF233352),
+                            color: selectedType == HabitType.qualitative
+                                ? const Color(0xFF38BDF8)
+                                : const Color(0xFF233352),
                           ),
                           labelStyle: TextStyle(
-                            color: selectedType == HabitType.qualitative ? Colors.black : const Color(0xFF94A3B8),
+                            color: selectedType == HabitType.qualitative
+                                ? Colors.black
+                                : const Color(0xFF94A3B8),
                             fontWeight: FontWeight.w800,
                             fontSize: 12,
                           ),
                           onSelected: (val) {
-                            if (val) setModalState(() => selectedType = HabitType.qualitative);
+                            if (val)
+                              setModalState(
+                                  () => selectedType = HabitType.qualitative);
                           },
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
-
                   if (selectedType == HabitType.quantitative) ...[
                     Row(
                       children: [
@@ -518,14 +811,23 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                           child: TextField(
                             controller: targetController,
                             keyboardType: TextInputType.number,
-                            style: const TextStyle(color: Color(0xFFF8FAFC), fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                                color: Color(0xFFF8FAFC),
+                                fontWeight: FontWeight.bold),
                             decoration: InputDecoration(
                               labelText: 'Chỉ tiêu mục tiêu',
-                              labelStyle: const TextStyle(color: Color(0xFF94A3B8)),
+                              labelStyle:
+                                  const TextStyle(color: Color(0xFF94A3B8)),
                               filled: true,
                               fillColor: const Color(0xFF0B111E),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF233352))),
-                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF233352))),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFF233352))),
+                              enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFF233352))),
                             ),
                           ),
                         ),
@@ -533,15 +835,24 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                         Expanded(
                           child: TextField(
                             controller: unitController,
-                            style: const TextStyle(color: Color(0xFFF8FAFC), fontWeight: FontWeight.bold),
+                            style: const TextStyle(
+                                color: Color(0xFFF8FAFC),
+                                fontWeight: FontWeight.bold),
                             decoration: InputDecoration(
                               labelText: 'Đơn vị tính',
-                              labelStyle: const TextStyle(color: Color(0xFF94A3B8)),
+                              labelStyle:
+                                  const TextStyle(color: Color(0xFF94A3B8)),
                               hintText: 'cái, km, lít, phút...',
                               filled: true,
                               fillColor: const Color(0xFF0B111E),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF233352))),
-                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF233352))),
+                              border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFF233352))),
+                              enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFF233352))),
                             ),
                           ),
                         ),
@@ -549,7 +860,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                     ),
                     const SizedBox(height: 20),
                   ],
-
                   SizedBox(
                     width: double.infinity,
                     height: 50,
@@ -561,7 +871,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.3),
+                            color:
+                                const Color(0xFF10B981).withValues(alpha: 0.3),
                             blurRadius: 12,
                             offset: const Offset(0, 4),
                           )
@@ -572,40 +883,65 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                           backgroundColor: Colors.transparent,
                           shadowColor: Colors.transparent,
                           foregroundColor: Colors.black,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
                         ),
                         onPressed: () {
                           if (titleController.text.trim().isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Vui lòng nhập tên bài tập!')),
+                              const SnackBar(
+                                  content: Text('Vui lòng nhập tên bài tập!')),
                             );
                             return;
                           }
 
-                          final target = double.tryParse(targetController.text.trim()) ?? 1.0;
+                          final target =
+                              double.tryParse(targetController.text.trim()) ??
+                                  1.0;
+                          final user = _authService.currentUser;
 
                           setState(() {
                             if (existingHabit == null) {
-                              _habits.add(
-                                HabitModel(
-                                  id: DateTime.now().millisecondsSinceEpoch.toString(),
-                                  title: titleController.text.trim(),
-                                  description: descController.text.trim(),
-                                  category: selectedCategory,
-                                  type: selectedType,
-                                  targetValue: target,
-                                  currentValue: 0,
-                                  unit: selectedType == HabitType.quantitative ? unitController.text.trim() : 'lần',
-                                  isCompletedToday: false,
-                                ),
+                              final newHabit = HabitModel(
+                                id: DateTime.now()
+                                    .millisecondsSinceEpoch
+                                    .toString(),
+                                title: titleController.text.trim(),
+                                description: descController.text.trim(),
+                                category: selectedCategory,
+                                type: selectedType,
+                                targetValue: target,
+                                currentValue: 0,
+                                unit: selectedType == HabitType.quantitative
+                                    ? unitController.text.trim()
+                                    : 'lần',
+                                isCompletedToday: false,
                               );
+                              _habits.add(newHabit);
+                              if (user != null) {
+                                _habitService
+                                    .createHabit(user.id, newHabit)
+                                    .then((created) {
+                                  if (created != null && mounted) {
+                                    setState(() {
+                                      final idx = _habits.indexWhere(
+                                          (h) => h.id == newHabit.id);
+                                      if (idx != -1) _habits[idx] = created;
+                                    });
+                                  }
+                                });
+                              }
                             } else {
                               existingHabit.title = titleController.text.trim();
-                              existingHabit.description = descController.text.trim();
+                              existingHabit.description =
+                                  descController.text.trim();
                               existingHabit.category = selectedCategory;
                               existingHabit.type = selectedType;
                               existingHabit.targetValue = target;
                               existingHabit.unit = unitController.text.trim();
+                              if (user != null) {
+                                _habitService.updateHabit(existingHabit);
+                              }
                             }
                             _checkStreakStatus();
                           });
@@ -613,8 +949,13 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                           Navigator.pop(ctx);
                         },
                         child: Text(
-                          existingHabit == null ? '⚡ LƯU VÀO GIÁO ÁN' : 'CẬP NHẬT BÀI TẬP',
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: 0.5),
+                          existingHabit == null
+                              ? '⚡ LƯU VÀO GIÁO ÁN'
+                              : 'CẬP NHẬT BÀI TẬP',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 14,
+                              letterSpacing: 0.5),
                         ),
                       ),
                     ),
@@ -665,7 +1006,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                     children: [
                       const Row(
                         children: [
-                          Icon(Icons.auto_awesome, color: Color(0xFF38BDF8), size: 22),
+                          Icon(Icons.auto_awesome,
+                              color: Color(0xFF38BDF8), size: 22),
                           SizedBox(width: 10),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -742,7 +1084,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
             decoration: BoxDecoration(
               color: preset.accentColor.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: preset.accentColor.withValues(alpha: 0.4)),
+              border:
+                  Border.all(color: preset.accentColor.withValues(alpha: 0.4)),
             ),
             child: Icon(preset.icon, color: preset.accentColor, size: 24),
           ),
@@ -809,10 +1152,12 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                               margin: const EdgeInsets.only(top: 2),
                               padding: const EdgeInsets.all(3),
                               decoration: BoxDecoration(
-                                color: preset.accentColor.withValues(alpha: 0.2),
+                                color:
+                                    preset.accentColor.withValues(alpha: 0.2),
                                 shape: BoxShape.circle,
                               ),
-                              child: Icon(Icons.check, size: 10, color: preset.accentColor),
+                              child: Icon(Icons.check,
+                                  size: 10, color: preset.accentColor),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -880,21 +1225,24 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
   }
 
   void _applyPreset(HabitPreset preset) {
+    final user = _authService.currentUser;
     setState(() {
       for (var sample in preset.habits) {
-        _habits.add(
-          HabitModel(
-            id: '${DateTime.now().millisecondsSinceEpoch}_${sample.title.hashCode}',
-            title: sample.title,
-            description: sample.description,
-            category: sample.category,
-            type: sample.type,
-            targetValue: sample.targetValue,
-            currentValue: 0,
-            unit: sample.unit,
-            isCompletedToday: false,
-          ),
+        final newHabit = HabitModel(
+          id: '${DateTime.now().millisecondsSinceEpoch}_${sample.title.hashCode}',
+          title: sample.title,
+          description: sample.description,
+          category: sample.category,
+          type: sample.type,
+          targetValue: sample.targetValue,
+          currentValue: 0,
+          unit: sample.unit,
+          isCompletedToday: false,
         );
+        _habits.add(newHabit);
+        if (user != null) {
+          _habitService.createHabit(user.id, newHabit);
+        }
       }
       _checkStreakStatus();
     });
@@ -910,7 +1258,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
             Expanded(
               child: Text(
                 'Đã thêm ${preset.habits.length} bài tập từ "${preset.title}" vào giáo án!',
-                style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                    color: Colors.black, fontWeight: FontWeight.w800),
               ),
             ),
           ],
@@ -919,7 +1268,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     );
   }
 
-  Widget _buildCategoryChip(String title, HabitCategory cat, HabitCategory current, Function(HabitCategory) onSelect) {
+  Widget _buildCategoryChip(String title, HabitCategory cat,
+      HabitCategory current, Function(HabitCategory) onSelect) {
     final isSelected = cat == current;
     return Expanded(
       child: InkWell(
@@ -929,10 +1279,13 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
           padding: const EdgeInsets.symmetric(vertical: 9),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF10B981) : const Color(0xFF0B111E),
+            color:
+                isSelected ? const Color(0xFF10B981) : const Color(0xFF0B111E),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isSelected ? const Color(0xFF10B981) : const Color(0xFF233352),
+              color: isSelected
+                  ? const Color(0xFF10B981)
+                  : const Color(0xFF233352),
             ),
           ),
           child: Text(
@@ -958,7 +1311,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
         side: BorderSide(color: Color(0xFF233352)),
       ),
       builder: (ctx) {
-        final email = _authService.currentUser?.email ?? 'baller@discipline.com';
+        final email =
+            _authService.currentUser?.email ?? 'baller@discipline.com';
         final name = _userProfile?.fullName ?? 'Cầu Thủ Sân Cỏ';
 
         return Padding(
@@ -972,7 +1326,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      gradient: const LinearGradient(colors: [Color(0xFF10B981), Color(0xFF38BDF8)]),
+                      gradient: const LinearGradient(
+                          colors: [Color(0xFF10B981), Color(0xFF38BDF8)]),
                       boxShadow: [
                         BoxShadow(
                           color: const Color(0xFF10B981).withValues(alpha: 0.3),
@@ -983,11 +1338,14 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                     child: CircleAvatar(
                       radius: 26,
                       backgroundColor: const Color(0xFF0A0E17),
-                      backgroundImage: (_userProfile?.avatarUrl != null && _userProfile!.avatarUrl!.isNotEmpty)
+                      backgroundImage: (_userProfile?.avatarUrl != null &&
+                              _userProfile!.avatarUrl!.isNotEmpty)
                           ? NetworkImage(_userProfile!.avatarUrl!)
                           : null,
-                      child: (_userProfile?.avatarUrl == null || _userProfile!.avatarUrl!.isEmpty)
-                          ? const Icon(Icons.sports_soccer, color: Color(0xFF10B981), size: 28)
+                      child: (_userProfile?.avatarUrl == null ||
+                              _userProfile!.avatarUrl!.isEmpty)
+                          ? const Icon(Icons.sports_soccer,
+                              color: Color(0xFF10B981), size: 28)
                           : null,
                     ),
                   ),
@@ -1013,11 +1371,15 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                         ),
                         const SizedBox(height: 6),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                            color:
+                                const Color(0xFF38BDF8).withValues(alpha: 0.15),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.4)),
+                            border: Border.all(
+                                color: const Color(0xFF38BDF8)
+                                    .withValues(alpha: 0.4)),
                           ),
                           child: Text(
                             '${_userProfile?.position ?? 'Tiền đạo'} • Số #${_userProfile?.jerseyNumber ?? 10}',
@@ -1034,7 +1396,6 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                 ],
               ),
               const Divider(height: 28, color: Color(0xFF233352)),
-
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Container(
@@ -1043,23 +1404,29 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                     color: const Color(0xFF10B981).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.person, color: Color(0xFF10B981), size: 20),
+                  child: const Icon(Icons.person,
+                      color: Color(0xFF10B981), size: 20),
                 ),
-                title: const Text('Hồ sơ & Chỉ số Cầu thủ', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFF8FAFC), fontSize: 14)),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF94A3B8)),
+                title: const Text('Hồ sơ & Chỉ số Cầu thủ',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFF8FAFC),
+                        fontSize: 14)),
+                trailing: const Icon(Icons.arrow_forward_ios,
+                    size: 14, color: Color(0xFF94A3B8)),
                 onTap: () {
                   Navigator.pop(ctx);
                   if (widget.onNavigateToTab != null) {
-                    widget.onNavigateToTab!(3);
+                    widget.onNavigateToTab!(4);
                   } else {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (context) => const ProfileScreen()),
+                      MaterialPageRoute(
+                          builder: (context) => const ProfileScreen()),
                     ).then((_) => _loadProfileData());
                   }
                 },
               ),
-
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Container(
@@ -1068,23 +1435,29 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                     color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.menu_book, color: Color(0xFFF59E0B), size: 20),
+                  child: const Icon(Icons.menu_book,
+                      color: Color(0xFFF59E0B), size: 20),
                 ),
-                title: const Text('Nhật ký trận đấu', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFF8FAFC), fontSize: 14)),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF94A3B8)),
+                title: const Text('Nhật ký trận đấu',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFF8FAFC),
+                        fontSize: 14)),
+                trailing: const Icon(Icons.arrow_forward_ios,
+                    size: 14, color: Color(0xFF94A3B8)),
                 onTap: () {
                   Navigator.pop(ctx);
                   if (widget.onNavigateToTab != null) {
-                    widget.onNavigateToTab!(1);
+                    widget.onNavigateToTab!(2);
                   } else {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (context) => const MatchJournalScreen()),
+                      MaterialPageRoute(
+                          builder: (context) => const MatchJournalScreen()),
                     );
                   }
                 },
               ),
-
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Container(
@@ -1093,23 +1466,29 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                     color: const Color(0xFF38BDF8).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.insights, color: Color(0xFF38BDF8), size: 20),
+                  child: const Icon(Icons.insights,
+                      color: Color(0xFF38BDF8), size: 20),
                 ),
-                title: const Text('Thống kê phong độ & Lưới nhiệt', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFF8FAFC), fontSize: 14)),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF94A3B8)),
+                title: const Text('Thống kê phong độ & Lưới nhiệt',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFF8FAFC),
+                        fontSize: 14)),
+                trailing: const Icon(Icons.arrow_forward_ios,
+                    size: 14, color: Color(0xFF94A3B8)),
                 onTap: () {
                   Navigator.pop(ctx);
                   if (widget.onNavigateToTab != null) {
-                    widget.onNavigateToTab!(2);
+                    widget.onNavigateToTab!(3);
                   } else {
                     Navigator.push(
                       context,
-                      MaterialPageRoute(builder: (context) => const AnalyticsScreen()),
+                      MaterialPageRoute(
+                          builder: (context) => const AnalyticsScreen()),
                     );
                   }
                 },
               ),
-
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Container(
@@ -1118,19 +1497,25 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                     color: const Color(0xFF10B981).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.timer_rounded, color: Color(0xFF10B981), size: 20),
+                  child: const Icon(Icons.timer_rounded,
+                      color: Color(0xFF10B981), size: 20),
                 ),
-                title: const Text('Bộ đếm phiên tập', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFFF8FAFC), fontSize: 14)),
-                trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF94A3B8)),
+                title: const Text('Bộ đếm phiên tập',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFF8FAFC),
+                        fontSize: 14)),
+                trailing: const Icon(Icons.arrow_forward_ios,
+                    size: 14, color: Color(0xFF94A3B8)),
                 onTap: () {
                   Navigator.pop(ctx);
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => const DrillListScreen()),
+                    MaterialPageRoute(
+                        builder: (context) => const DrillListScreen()),
                   );
                 },
               ),
-
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Container(
@@ -1139,16 +1524,22 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                     color: const Color(0xFFEF4444).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.logout, color: Color(0xFFEF4444), size: 20),
+                  child: const Icon(Icons.logout,
+                      color: Color(0xFFEF4444), size: 20),
                 ),
-                title: const Text('Đăng xuất tài khoản', style: TextStyle(color: Color(0xFFEF4444), fontWeight: FontWeight.w700, fontSize: 14)),
+                title: const Text('Đăng xuất tài khoản',
+                    style: TextStyle(
+                        color: Color(0xFFEF4444),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14)),
                 onTap: () async {
                   Navigator.pop(ctx);
                   await _authService.signOut();
                   if (!mounted) return;
                   Navigator.pushAndRemoveUntil(
                     context,
-                    MaterialPageRoute(builder: (context) => const LoginScreen()),
+                    MaterialPageRoute(
+                        builder: (context) => const LoginScreen()),
                     (route) => false,
                   );
                 },
@@ -1162,9 +1553,11 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
 
   @override
   Widget build(BuildContext context) {
+    _selectedDate ??= DateTime.now();
     final completedCount = _habits.where((h) => h.isCompletedToday).length;
     final totalCount = _habits.length;
-    final progressPercent = totalCount == 0 ? 0.0 : (completedCount / totalCount);
+    final progressPercent =
+        totalCount == 0 ? 0.0 : (completedCount / totalCount);
 
     return Scaffold(
       backgroundColor: const Color(0xFF0A0E17), // Dark pitch stadium base
@@ -1173,18 +1566,24 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
+        titleSpacing: 14,
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1.0),
           child: Container(
             height: 1.0,
             decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Color(0xFF10B981), Color(0xFF233352), Colors.transparent],
+                colors: [
+                  Color(0xFF10B981),
+                  Color(0xFF233352),
+                  Colors.transparent
+                ],
               ),
             ),
           ),
         ),
         title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               padding: const EdgeInsets.all(8),
@@ -1203,10 +1602,11 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                   )
                 ],
               ),
-              child: const Icon(Icons.sports_soccer, color: Colors.black, size: 20),
+              child: const Icon(Icons.sports_soccer,
+                  color: Colors.black, size: 20),
             ),
             const SizedBox(width: 10),
-            const Expanded(
+            const Flexible(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -1214,11 +1614,12 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                   Text(
                     'BALLER DISCIPLINE',
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: 15,
                       fontWeight: FontWeight.w900,
-                      letterSpacing: 1.0,
+                      letterSpacing: 0.8,
                       color: Color(0xFFF8FAFC),
                     ),
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
@@ -1228,6 +1629,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                       color: Color(0xFF94A3B8),
                       fontWeight: FontWeight.w500,
                     ),
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
@@ -1258,11 +1660,14 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                 child: CircleAvatar(
                   radius: 17,
                   backgroundColor: const Color(0xFF0A0E17),
-                  backgroundImage: (_userProfile?.avatarUrl != null && _userProfile!.avatarUrl!.isNotEmpty)
+                  backgroundImage: (_userProfile?.avatarUrl != null &&
+                          _userProfile!.avatarUrl!.isNotEmpty)
                       ? NetworkImage(_userProfile!.avatarUrl!)
                       : null,
-                  child: (_userProfile?.avatarUrl == null || _userProfile!.avatarUrl!.isEmpty)
-                      ? const Icon(Icons.person, color: Color(0xFF10B981), size: 19)
+                  child: (_userProfile?.avatarUrl == null ||
+                          _userProfile!.avatarUrl!.isEmpty)
+                      ? const Icon(Icons.person,
+                          color: Color(0xFF10B981), size: 19)
                       : null,
                 ),
               ),
@@ -1273,6 +1678,9 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
 
       body: Column(
         children: [
+          // 0. Weekly Horizontal Calendar Strip (Thanh lịch 7 ngày trong tuần)
+          _buildWeeklyCalendarStrip(),
+
           // 1. Hero Hub: Streak + Daily Ring/Bars (Trang trọng, hiện đại)
           Container(
             margin: const EdgeInsets.fromLTRB(14, 12, 14, 10),
@@ -1300,7 +1708,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                   children: [
                     // Badge Ngọn lửa Streak Pro
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
@@ -1309,12 +1718,16 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                           ],
                         ),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.6), width: 1.2),
+                        border: Border.all(
+                            color:
+                                const Color(0xFFF59E0B).withValues(alpha: 0.6),
+                            width: 1.2),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.local_fire_department, color: Color(0xFFF59E0B), size: 22),
+                          const Icon(Icons.local_fire_department,
+                              color: Color(0xFFF59E0B), size: 22),
                           const SizedBox(width: 4),
                           Text(
                             '$_streakDays NGÀY',
@@ -1350,10 +1763,14 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            _checkedInToday ? 'Đã rèn luyện hôm nay 🔥' : 'Chưa điểm danh hôm nay',
+                            _checkedInToday
+                                ? 'Đã rèn luyện hôm nay 🔥'
+                                : 'Chưa điểm danh hôm nay',
                             style: TextStyle(
                               fontSize: 11,
-                              color: _checkedInToday ? const Color(0xFF22C55E) : const Color(0xFFEF4444),
+                              color: _checkedInToday
+                                  ? const Color(0xFF22C55E)
+                                  : const Color(0xFFEF4444),
                               fontWeight: FontWeight.w700,
                             ),
                             maxLines: 1,
@@ -1367,16 +1784,20 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
 
                     // Badge Hoàn thành
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
                         color: const Color(0xFF0A0E17),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.4)),
+                        border: Border.all(
+                            color:
+                                const Color(0xFF38BDF8).withValues(alpha: 0.4)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.task_alt, color: Color(0xFF38BDF8), size: 14),
+                          const Icon(Icons.task_alt,
+                              color: Color(0xFF38BDF8), size: 14),
                           const SizedBox(width: 4),
                           Text(
                             '$completedCount/$totalCount',
@@ -1415,7 +1836,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                           borderRadius: BorderRadius.circular(8),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF10B981).withValues(alpha: 0.5),
+                              color: const Color(0xFF10B981)
+                                  .withValues(alpha: 0.5),
                               blurRadius: 6,
                             )
                           ],
@@ -1456,53 +1878,121 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                 ),
                 const SizedBox(height: 12),
 
-                // Lối tắt mở Thống kê Phong độ & Lưới nhiệt Heatmap
-                InkWell(
-                  onTap: () {
-                    if (widget.onNavigateToTab != null) {
-                      widget.onNavigateToTab!(2);
-                    } else {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => const AnalyticsScreen()),
-                      );
-                    }
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          const Color(0xFF10B981).withValues(alpha: 0.15),
-                          const Color(0xFF38BDF8).withValues(alpha: 0.10),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.insights, color: Color(0xFF10B981), size: 16),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Xem Biểu đồ thể lực 7 ngày & Lưới nhiệt Heatmap',
-                            style: TextStyle(
-                              color: Color(0xFFF1F5F9),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                // Lối tắt mở Thống kê Phong độ (Phân hệ 5) & Bấm giờ tập luyện Drill (Phân hệ 3)
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: () {
+                          if (widget.onNavigateToTab != null) {
+                            widget.onNavigateToTab!(3);
+                          } else {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (context) =>
+                                      const AnalyticsScreen()),
+                            );
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                const Color(0xFF10B981).withValues(alpha: 0.15),
+                                const Color(0xFF38BDF8).withValues(alpha: 0.10),
+                              ],
                             ),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                                color: const Color(0xFF10B981)
+                                    .withValues(alpha: 0.3)),
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.insights,
+                                  color: Color(0xFF10B981), size: 15),
+                              SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Biểu đồ Thống kê',
+                                  style: TextStyle(
+                                    color: Color(0xFFF1F5F9),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        Icon(Icons.arrow_forward_ios, color: Color(0xFF10B981), size: 12),
-                      ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: InkWell(
+                        onTap: () {
+                          if (widget.onNavigateToTab != null) {
+                            widget.onNavigateToTab!(1);
+                          } else {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (context) => const DrillListScreen()),
+                            );
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                const Color(0xFF38BDF8).withValues(alpha: 0.15),
+                                const Color(0xFF6366F1).withValues(alpha: 0.10),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                                color: const Color(0xFF38BDF8)
+                                    .withValues(alpha: 0.3)),
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.timer_rounded,
+                                  color: Color(0xFF38BDF8), size: 15),
+                              SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'Bấm giờ Drill tập',
+                                  style: TextStyle(
+                                    color: Color(0xFFF1F5F9),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
+
+          // 1.5. Bộ lọc tìm kiếm & Chip trạng thái bài tập
+          _buildSearchAndFilterBar(),
 
           // 2. TabBar phân loại 3 nhóm: Kỹ thuật, Thể lực, Dinh dưỡng
           Container(
@@ -1532,7 +2022,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
               indicatorSize: TabBarIndicatorSize.tab,
               labelColor: Colors.black,
               unselectedLabelColor: const Color(0xFF94A3B8),
-              labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+              labelStyle:
+                  const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
               tabs: const [
                 Tab(
                   icon: Icon(Icons.sports_soccer, size: 16),
@@ -1589,10 +2080,14 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
               foregroundColor: const Color(0xFF38BDF8),
               elevation: 0,
               onPressed: () => _showPresetDialog(),
-              icon: const Icon(Icons.auto_awesome, size: 20, color: Color(0xFF38BDF8)),
+              icon: const Icon(Icons.auto_awesome,
+                  size: 20, color: Color(0xFF38BDF8)),
               label: const Text(
                 'GIÁO ÁN MẪU',
-                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.6, fontSize: 12),
+                style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.6,
+                    fontSize: 12),
               ),
             ),
           ),
@@ -1622,7 +2117,10 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
               icon: const Icon(Icons.add, size: 22, color: Colors.black),
               label: const Text(
                 'TỰ TẠO',
-                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.8, fontSize: 13),
+                style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.8,
+                    fontSize: 13),
               ),
             ),
           ),
@@ -1631,8 +2129,288 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
     );
   }
 
+  Widget _buildWeeklyCalendarStrip() {
+    final now = DateTime.now();
+    final selDate = currentSelectedDate;
+    final startOfWeek = DateTime(now.year, now.month, now.day)
+        .subtract(Duration(days: now.weekday - 1));
+    final weekDays =
+        List.generate(7, (i) => startOfWeek.add(Duration(days: i)));
+    final dayNames = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 8, 14, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF131D2E),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF283856)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.calendar_month,
+                      color: Color(0xFF10B981), size: 16),
+                  const SizedBox(width: 6),
+                  Text(
+                    'LỊCH KỶ LUẬT TUẦN (${startOfWeek.day}/${startOfWeek.month} - ${weekDays.last.day}/${weekDays.last.month})',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF94A3B8),
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+              if (selDate.day != now.day ||
+                  selDate.month != now.month ||
+                  selDate.year != now.year)
+                InkWell(
+                  onTap: () => _changeSelectedDate(
+                      DateTime(now.year, now.month, now.day)),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                          color:
+                              const Color(0xFF10B981).withValues(alpha: 0.4)),
+                    ),
+                    child: const Text(
+                      'Về hôm nay',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF10B981),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: List.generate(7, (index) {
+              final day = weekDays[index];
+              final isSelected = day.year == selDate.year &&
+                  day.month == selDate.month &&
+                  day.day == selDate.day;
+              final isToday = day.year == now.year &&
+                  day.month == now.month &&
+                  day.day == now.day;
+              final dateStr =
+                  '${day.year.toString().padLeft(4, '0')}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+              final hasCompleted = _completedDatesInWeek.contains(dateStr);
+
+              return Expanded(
+                child: GestureDetector(
+                  onTap: () => _changeSelectedDate(day),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 2),
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    decoration: BoxDecoration(
+                      gradient: isSelected
+                          ? const LinearGradient(
+                              colors: [Color(0xFF10B981), Color(0xFF059669)],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                            )
+                          : null,
+                      color: isSelected
+                          ? null
+                          : (isToday
+                              ? const Color(0xFF1E2A40)
+                              : Colors.transparent),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: isSelected
+                            ? const Color(0xFF10B981)
+                            : (isToday
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.6)
+                                : Colors.transparent),
+                        width: 1.2,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          dayNames[index],
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: isSelected
+                                ? Colors.black
+                                : (isToday
+                                    ? const Color(0xFF38BDF8)
+                                    : const Color(0xFF94A3B8)),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${day.day}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: isSelected ? Colors.black : Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        if (hasCompleted)
+                          Container(
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? Colors.black
+                                  : const Color(0xFF10B981),
+                              shape: BoxShape.circle,
+                            ),
+                          )
+                        else
+                          const SizedBox(height: 5),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchAndFilterBar() {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      child: Column(
+        children: [
+          Container(
+            height: 38,
+            decoration: BoxDecoration(
+              color: const Color(0xFF131D2E),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF283856)),
+            ),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (val) {
+                setState(() => _searchQuery = val.trim().toLowerCase());
+              },
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+              decoration: InputDecoration(
+                hintText: 'Tìm kiếm bài tập kỷ luật...',
+                hintStyle:
+                    const TextStyle(color: Color(0xFF64748B), fontSize: 12),
+                prefixIcon: const Icon(Icons.search,
+                    color: Color(0xFF94A3B8), size: 18),
+                suffixIcon: _searchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.close,
+                            color: Color(0xFF94A3B8), size: 16),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                      )
+                    : null,
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                border: InputBorder.none,
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              _buildFilterChip('Tất cả', 'all', Icons.grid_view_rounded),
+              const SizedBox(width: 8),
+              _buildFilterChip(
+                  'Chưa tập', 'pending', Icons.pending_actions_rounded),
+              const SizedBox(width: 8),
+              _buildFilterChip(
+                  'Đã xong', 'done', Icons.check_circle_outline_rounded),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChip(String label, String value, IconData icon) {
+    final isSelected = _filterStatus == value;
+    return Expanded(
+      child: InkWell(
+        onTap: () => setState(() => _filterStatus = value),
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? const Color(0xFF10B981).withValues(alpha: 0.18)
+                : const Color(0xFF131D2E),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isSelected
+                  ? const Color(0xFF10B981)
+                  : const Color(0xFF283856),
+              width: 1.0,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 13,
+                color: isSelected
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFF94A3B8),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFF94A3B8),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildHabitsList(HabitCategory category) {
-    final filteredHabits = _habits.where((h) => h.category == category).toList();
+    if (_isLoadingHabits) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFF10B981)),
+      );
+    }
+
+    final filteredHabits = _habits.where((h) {
+      if (h.category != category) return false;
+      if (_searchQuery.isNotEmpty) {
+        final match = h.title.toLowerCase().contains(_searchQuery) ||
+            h.description.toLowerCase().contains(_searchQuery);
+        if (!match) return false;
+      }
+      if (_filterStatus == 'pending' && h.isCompletedToday) return false;
+      if (_filterStatus == 'done' && !h.isCompletedToday) return false;
+      return true;
+    }).toList();
 
     if (filteredHabits.isEmpty) {
       return Center(
@@ -1640,35 +2418,56 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(22),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 color: const Color(0xFF131D2E),
                 shape: BoxShape.circle,
                 border: Border.all(color: const Color(0xFF283856)),
               ),
-              child: const Icon(Icons.sports_soccer, size: 40, color: Color(0xFF10B981)),
+              child: Icon(
+                _searchQuery.isNotEmpty || _filterStatus != 'all'
+                    ? Icons.search_off_rounded
+                    : Icons.sports_soccer,
+                size: 36,
+                color: const Color(0xFF10B981),
+              ),
             ),
-            const SizedBox(height: 14),
-            const Text(
-              'Chưa có bài tập nào trong mục này',
-              style: TextStyle(
-                fontSize: 15,
+            const SizedBox(height: 12),
+            Text(
+              _searchQuery.isNotEmpty || _filterStatus != 'all'
+                  ? 'Không có bài tập phù hợp với bộ lọc'
+                  : 'Chưa có bài tập nào trong mục này',
+              style: const TextStyle(
+                fontSize: 14,
                 fontWeight: FontWeight.w800,
                 color: Color(0xFFF8FAFC),
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'Bấm "THÊM BÀI TẬP" để lên giáo án ngay!',
-              style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
-            ),
+            if (_searchQuery.isNotEmpty || _filterStatus != 'all')
+              TextButton(
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() {
+                    _searchQuery = '';
+                    _filterStatus = 'all';
+                  });
+                },
+                child: const Text('Đặt lại bộ lọc',
+                    style: TextStyle(color: Color(0xFF10B981))),
+              )
+            else
+              const Text(
+                'Bấm "TỰ TẠO" hoặc "CHỌN GÓI" để thêm giáo án!',
+                style: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+              ),
           ],
         ),
       );
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.only(left: 14, right: 14, bottom: 84, top: 2),
+      padding: const EdgeInsets.only(left: 14, right: 14, bottom: 84, top: 4),
       itemCount: filteredHabits.length,
       itemBuilder: (context, index) {
         final habit = filteredHabits[index];
@@ -1680,6 +2479,7 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
   Widget _buildHabitCard(HabitModel habit) {
     final isDone = habit.isCompletedToday;
     final isQuant = habit.type == HabitType.quantitative;
+    final quickStep = _getQuickStep(habit);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -1721,18 +2521,22 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                     height: 38,
                     decoration: BoxDecoration(
                       gradient: isDone
-                          ? const LinearGradient(colors: [Color(0xFF10B981), Color(0xFF059669)])
+                          ? const LinearGradient(
+                              colors: [Color(0xFF10B981), Color(0xFF059669)])
                           : null,
                       color: isDone ? null : const Color(0xFF0A0E17),
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: isDone ? const Color(0xFF10B981) : const Color(0xFF38BDF8),
+                        color: isDone
+                            ? const Color(0xFF10B981)
+                            : const Color(0xFF38BDF8),
                         width: 2,
                       ),
                       boxShadow: isDone
                           ? [
                               BoxShadow(
-                                color: const Color(0xFF10B981).withValues(alpha: 0.4),
+                                color: const Color(0xFF10B981)
+                                    .withValues(alpha: 0.4),
                                 blurRadius: 8,
                               )
                             ]
@@ -1759,8 +2563,11 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
-                          color: isDone ? const Color(0xFF94A3B8) : const Color(0xFFF8FAFC),
-                          decoration: isDone ? TextDecoration.lineThrough : null,
+                          color: isDone
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFFF8FAFC),
+                          decoration:
+                              isDone ? TextDecoration.lineThrough : null,
                           decorationColor: const Color(0xFF64748B),
                         ),
                       ),
@@ -1780,7 +2587,8 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
 
                 // Menu thao tác
                 PopupMenuButton<String>(
-                  icon: const Icon(Icons.more_vert, color: Color(0xFF94A3B8), size: 20),
+                  icon: const Icon(Icons.more_vert,
+                      color: Color(0xFF94A3B8), size: 20),
                   color: const Color(0xFF0F172A),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -1800,7 +2608,9 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                         children: [
                           Icon(Icons.edit, size: 18, color: Color(0xFF38BDF8)),
                           SizedBox(width: 8),
-                          Text('Chỉnh sửa', style: TextStyle(color: Color(0xFFF8FAFC), fontSize: 13)),
+                          Text('Chỉnh sửa',
+                              style: TextStyle(
+                                  color: Color(0xFFF8FAFC), fontSize: 13)),
                         ],
                       ),
                     ),
@@ -1808,9 +2618,12 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
                       value: 'delete',
                       child: Row(
                         children: [
-                          Icon(Icons.delete, size: 18, color: Color(0xFFEF4444)),
+                          Icon(Icons.delete,
+                              size: 18, color: Color(0xFFEF4444)),
                           SizedBox(width: 8),
-                          Text('Xóa bài tập', style: TextStyle(color: Color(0xFFEF4444), fontSize: 13)),
+                          Text('Xóa bài tập',
+                              style: TextStyle(
+                                  color: Color(0xFFEF4444), fontSize: 13)),
                         ],
                       ),
                     ),
@@ -1819,72 +2632,160 @@ class _DashboardScreenState extends State<DashboardScreen> with SingleTickerProv
               ],
             ),
 
-            // Phần định lượng
+            // Phần định lượng (tiến độ & nút + / - nhanh)
             if (isQuant) ...[
               const SizedBox(height: 12),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
                   color: const Color(0xFF0A0E17),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: const Color(0xFF283856)),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Column(
                   children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          const Icon(Icons.speed, size: 16, color: Color(0xFF38BDF8)),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'Chỉ tiêu: ${habit.currentValue % 1 == 0 ? habit.currentValue.toInt() : habit.currentValue} / ${habit.targetValue % 1 == 0 ? habit.targetValue.toInt() : habit.targetValue} ${habit.unit}',
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.speed,
+                                size: 15, color: Color(0xFF38BDF8)),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Tiến độ: ${_formatStep(habit.currentValue)} / ${_formatStep(habit.targetValue)} ${habit.unit}',
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w800,
                                 color: Color(0xFFF8FAFC),
                               ),
-                              overflow: TextOverflow.ellipsis,
                             ),
+                          ],
+                        ),
+                        Text(
+                          '${((habit.currentValue / (habit.targetValue > 0 ? habit.targetValue : 1)) * 100).clamp(0, 100).toInt()}%',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: isDone
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFF38BDF8),
                           ),
-                        ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Progress Bar
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: (habit.targetValue > 0
+                                ? (habit.currentValue / habit.targetValue)
+                                : 0.0)
+                            .clamp(0.0, 1.0),
+                        backgroundColor: const Color(0xFF1E293B),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          isDone
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFF38BDF8),
+                        ),
+                        minHeight: 6,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    InkWell(
-                      onTap: () => _increaseProgress(habit),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF10B981), Color(0xFF059669)],
-                          ),
+                    const SizedBox(height: 10),
+
+                    // Nút tăng / giảm nhanh
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        // Nút giảm
+                        InkWell(
+                          onTap: habit.currentValue > 0
+                              ? () => _changeProgress(habit, -quickStep)
+                              : null,
                           borderRadius: BorderRadius.circular(8),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF10B981).withValues(alpha: 0.3),
-                              blurRadius: 4,
-                            )
-                          ],
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.add, size: 14, color: Colors.black),
-                            SizedBox(width: 2),
-                            Text(
-                              'Ghi nhận thêm',
-                              style: TextStyle(
-                                color: Colors.black,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w900,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: habit.currentValue > 0
+                                  ? const Color(0xFF1E293B)
+                                  : const Color(0xFF131D2E),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: habit.currentValue > 0
+                                    ? const Color(0xFF475569)
+                                    : const Color(0xFF283856),
                               ),
                             ),
-                          ],
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.remove,
+                                  size: 14,
+                                  color: habit.currentValue > 0
+                                      ? const Color(0xFFE2E8F0)
+                                      : const Color(0xFF475569),
+                                ),
+                                const SizedBox(width: 2),
+                                Text(
+                                  '-${_formatStep(quickStep)}',
+                                  style: TextStyle(
+                                    color: habit.currentValue > 0
+                                        ? const Color(0xFFE2E8F0)
+                                        : const Color(0xFF475569),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+
+                        // Nút tăng
+                        InkWell(
+                          onTap: () => _changeProgress(habit, quickStep),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 5),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF10B981), Color(0xFF059669)],
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(0xFF10B981)
+                                      .withValues(alpha: 0.3),
+                                  blurRadius: 4,
+                                )
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.add,
+                                    size: 14, color: Colors.black),
+                                const SizedBox(width: 2),
+                                Text(
+                                  '+${_formatStep(quickStep)} ${habit.unit}',
+                                  style: const TextStyle(
+                                    color: Colors.black,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

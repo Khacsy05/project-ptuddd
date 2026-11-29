@@ -18,9 +18,9 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   final AnalyticsService _analyticsService = AnalyticsService();
 
   bool _isLoading = true;
-  late OverallSummaryReport _summary;
-  late List<WeeklyFitnessStat> _weeklyStats;
-  late List<HeatmapDayData> _monthlyHeatmap;
+  OverallSummaryReport _summary = const OverallSummaryReport();
+  List<WeeklyFitnessStat> _weeklyStats = [];
+  List<HeatmapDayData> _monthlyHeatmap = [];
 
   int _selectedDayIndex = 6; // Mặc định chọn ngày hôm nay trong biểu đồ cột
 

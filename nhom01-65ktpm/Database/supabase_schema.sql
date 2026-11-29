@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS public.football_habits (
     target_value INT NOT NULL DEFAULT 1,          -- Giá trị mục tiêu
     unit TEXT NOT NULL DEFAULT 'lần',             -- 'lần', 'phút', 'km', 'lít'
     reminder_time TIME,
-    color_value INT DEFAULT 4280209793,           -- Mã màu Hex integer
+    color_value BIGINT DEFAULT 4280209793,          -- Mã màu Hex integer (hỗ trợ ARGB 32-bit/64-bit)
     icon_name TEXT DEFAULT 'sports_soccer',
     created_at TIMESTAMPTZ DEFAULT NOW()
 );

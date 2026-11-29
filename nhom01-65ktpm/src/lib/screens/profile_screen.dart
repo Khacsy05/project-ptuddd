@@ -84,6 +84,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final profile = await _profileService.getProfile(user.id);
 
+      if (!mounted) return;
+
       if (profile != null) {
         _fullNameController.text = profile.fullName;
         _selectedPosition = profile.position;
