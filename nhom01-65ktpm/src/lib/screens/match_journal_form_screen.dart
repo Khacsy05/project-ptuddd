@@ -26,6 +26,39 @@ class MatchJournalForm extends StatefulWidget {
   State<MatchJournalForm> createState() => _MatchJournalFormState();
 }
 
+/// Dòng nhắc khi CSDL chưa chạy migration v2: nhật ký vẫn lưu được,
+/// nhưng đối thủ, tỉ số, số phút, vị trí, sân và thẻ chưa được lưu.
+class LegacySchemaNotice extends StatelessWidget {
+  const LegacySchemaNotice({super.key});
+
+  static const message =
+      'CSDL chưa nâng cấp: nhật ký vẫn lưu bình thường, nhưng đối thủ, tỉ số, '
+      'số phút, vị trí, sân và thẻ tình huống sẽ chưa được lưu.';
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.5)),
+      ),
+      child: const Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, color: Color(0xFFF59E0B), size: 18),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(message, style: TextStyle(color: Color(0xFFFCD34D), fontSize: 12)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Kiểm tra số liệu cá nhân không vượt tỉ số của đội.
 /// Trả về thông báo lỗi, hoặc null nếu hợp lệ.
 String? validateScoreAgainstStats({
@@ -253,11 +286,7 @@ class _MatchJournalFormState extends State<MatchJournalForm> {
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
-      final msg = e is MatchJournalSchemaException ? e.toString() : 'Lỗi lưu: $e';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(msg),
-        duration: const Duration(seconds: 6),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi lưu: $e')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -293,6 +322,10 @@ class _MatchJournalFormState extends State<MatchJournalForm> {
                 style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
               ),
               const SizedBox(height: 14),
+              if (MatchJournalService.v2Missing == true) ...[
+                const LegacySchemaNotice(),
+                const SizedBox(height: 12),
+              ],
               Row(
                 children: [
                   for (final t in MatchJournal.types) ...[

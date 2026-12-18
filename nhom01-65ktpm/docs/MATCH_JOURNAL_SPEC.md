@@ -58,7 +58,8 @@ nhom01-65ktpm/src/
 │       └── match_share_sheet.dart          # Thẻ trận đấu + chia sẻ ảnh (share_plus)
 └── test/
     ├── match_journal_test.dart             # Unit test Model & sắp xếp
-    └── match_journal_v2_test.dart          # Test v2: đối đầu, thẻ lặp lại, form, thẻ chia sẻ
+    ├── match_journal_v2_test.dart          # Test v2: đối đầu, thẻ lặp lại, form, thẻ chia sẻ
+    └── match_journal_legacy_test.dart      # Test lưu kiểu cũ khi CSDL chưa chạy migration
 ```
 
 ---
@@ -85,4 +86,4 @@ nhom01-65ktpm/src/
 | `is_home` *(v2)* | BOOLEAN | | Sân nhà (true) / sân khách (false) |
 | `tags` *(v2)* | TEXT[] | NOT NULL DEFAULT '{}' | Thẻ tình huống tự đánh giá |
 
-> **Nâng cấp CSDL đang chạy:** mở Supabase Dashboard → SQL Editor, chạy `Database/migrations/2026_12_match_journal_v2.sql` (chỉ thêm cột, chạy lại không lỗi). Nếu chưa chạy, app báo rõ lỗi thiếu cột khi lưu nhật ký thay vì lỗi khó hiểu. Các cột cũ (`goals`, `assists`, `rating`) giữ nguyên nên Phân hệ 5 không bị ảnh hưởng.
+> **Nâng cấp CSDL đang chạy:** mở Supabase Dashboard → SQL Editor, chạy `Database/migrations/2026_12_match_journal_v2.sql` (chỉ thêm cột, chạy lại không lỗi). Nếu chưa chạy (ví dụ người làm không có quyền chủ sở hữu Supabase), app **vẫn lưu nhật ký bình thường** với các cột cũ và hiện dòng nhắc rằng đối thủ, tỉ số, số phút, vị trí, sân và thẻ tình huống chưa được lưu; chạy migration xong là tự hoạt động đầy đủ, không cần sửa code. Các cột cũ (`goals`, `assists`, `rating`) giữ nguyên nên Phân hệ 5 không bị ảnh hưởng.

@@ -102,7 +102,14 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
         opponentSuggestions: MatchInsights.opponentNames(_items),
       ),
     );
-    if (saved == true) _load();
+    if (saved != true) return;
+    if (_service.lastSaveWasLegacy && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Đã lưu nhật ký. ${LegacySchemaNotice.message}'),
+        duration: Duration(seconds: 5),
+      ));
+    }
+    _load();
   }
 
   Future<void> _remove(MatchJournal item) async {
