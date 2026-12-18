@@ -11,7 +11,12 @@ import 'match_share_sheet.dart';
 /// Ghi phong độ 1–5 sao, bàn thắng, kiến tạo, nhận xét, ảnh sân,
 /// đối thủ + tỉ số (lịch sử đối đầu), thẻ tình huống và thẻ chia sẻ.
 class MatchJournalScreen extends StatefulWidget {
-  const MatchJournalScreen({super.key});
+  /// Chỉ dùng cho test / xem trước: thay service Supabase và người dùng.
+  /// App thật để trống => dùng Supabase và tài khoản đang đăng nhập.
+  final MatchJournalService? service;
+  final String? userId;
+
+  const MatchJournalScreen({super.key, this.service, this.userId});
 
   @override
   State<MatchJournalScreen> createState() => _MatchJournalScreenState();
@@ -19,7 +24,9 @@ class MatchJournalScreen extends StatefulWidget {
 
 class _MatchJournalScreenState extends State<MatchJournalScreen> {
   final _auth = AuthService();
-  final _service = MatchJournalService();
+  late final MatchJournalService _service = widget.service ?? MatchJournalService();
+
+  String? get _userId => widget.userId ?? _auth.currentUser?.id;
 
   List<MatchJournal> _items = [];
   bool _loading = true;
@@ -49,8 +56,8 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
   }
 
   Future<void> _load() async {
-    final user = _auth.currentUser;
-    if (user == null) {
+    final userId = _userId;
+    if (userId == null) {
       setState(() {
         _loading = false;
         _error = 'Chưa đăng nhập';
@@ -62,7 +69,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
       _error = null;
     });
     try {
-      final items = await _service.listMine(user.id);
+      final items = await _service.listMine(userId);
       if (!mounted) return;
       setState(() => _items = items);
     } catch (e) {
@@ -74,8 +81,8 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
   }
 
   Future<void> _openForm([MatchJournal? existing]) async {
-    final user = _auth.currentUser;
-    if (user == null) {
+    final userId = _userId;
+    if (userId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!')),
       );
@@ -91,7 +98,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
       builder: (_) => MatchJournalForm(
         existing: existing,
         service: _service,
-        userId: user.id,
+        userId: userId,
         opponentSuggestions: MatchInsights.opponentNames(_items),
       ),
     );
@@ -150,7 +157,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: const Color(0xFF10B981),
         foregroundColor: Colors.black,
-        onPressed: _auth.currentUser == null ? null : () => _openForm(),
+        onPressed: _userId == null ? null : () => _openForm(),
         icon: const Icon(Icons.add),
         label: const Text('GHI NHẬT KÝ', style: TextStyle(fontWeight: FontWeight.w900)),
       ),
@@ -486,12 +493,14 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
         return false;
       }
       if (_searchQuery.trim().isNotEmpty) {
-        final q = _searchQuery.toLowerCase();
-        final matchReview = (item.reviewContent ?? '').toLowerCase().contains(q);
-        final matchType = item.matchType.toLowerCase().contains(q);
-        final matchDate = item.dateLabel.contains(q);
-        final matchOpponent = (item.opponent ?? '').toLowerCase().contains(q);
-        final matchTag = item.tags.any((t) => t.toLowerCase().contains(q));
+        // So khớp không phân biệt dấu: "mat bong" tìm được "Mất bóng".
+        final q = MatchJournal.searchKey(_searchQuery);
+        bool has(String? text) => MatchJournal.searchKey(text ?? '').contains(q);
+        final matchReview = has(item.reviewContent);
+        final matchType = has(item.matchType);
+        final matchDate = item.dateLabel.contains(_searchQuery.trim());
+        final matchOpponent = has(item.opponent);
+        final matchTag = item.tags.any(has);
         return matchReview || matchType || matchDate || matchOpponent || matchTag;
       }
       return true;

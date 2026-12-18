@@ -114,6 +114,33 @@ class MatchJournal {
   static String normalizeOpponent(String name) =>
       name.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
 
+  static const _accents = {
+    'a': 'àáạảãâầấậẩẫăằắặẳẵ',
+    'e': 'èéẹẻẽêềếệểễ',
+    'i': 'ìíịỉĩ',
+    'o': 'òóọỏõôồốộổỗơờớợởỡ',
+    'u': 'ùúụủũưừứựửữ',
+    'y': 'ỳýỵỷỹ',
+    'd': 'đ',
+  };
+
+  /// Khóa tìm kiếm: như [normalizeOpponent] và bỏ dấu tiếng Việt,
+  /// để gõ "bach khoa" vẫn tìm thấy "Bách Khoa".
+  static String searchKey(String text) {
+    final buf = StringBuffer();
+    for (final ch in normalizeOpponent(text).split('')) {
+      var out = ch;
+      for (final e in _accents.entries) {
+        if (e.value.contains(ch)) {
+          out = e.key;
+          break;
+        }
+      }
+      buf.write(out);
+    }
+    return buf.toString();
+  }
+
   List<String> get strengths =>
       tags.where((t) => strengthTags.contains(t)).toList();
   List<String> get weaknesses =>

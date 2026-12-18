@@ -97,6 +97,12 @@ void main() {
     test('So khớp đối thủ không phân biệt hoa thường, khoảng trắng', () {
       expect(MatchJournal.normalizeOpponent('  FC   Bách Khoa '), 'fc bách khoa');
     });
+
+    test('Khóa tìm kiếm bỏ dấu tiếng Việt', () {
+      expect(MatchJournal.searchKey('  FC   Bách Khoa '), 'fc bach khoa');
+      expect(MatchJournal.searchKey('Đội Thủy Lợi'), 'doi thuy loi');
+      expect(MatchJournal.searchKey('Mất bóng').contains(MatchJournal.searchKey('mat bong')), isTrue);
+    });
   });
 
   group('Lịch sử đối đầu', () {

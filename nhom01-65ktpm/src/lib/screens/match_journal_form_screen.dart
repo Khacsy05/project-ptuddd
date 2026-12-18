@@ -91,6 +91,9 @@ class _MatchJournalFormState extends State<MatchJournalForm> {
     }
   }
 
+  /// Sửa tỉ số / bàn / kiến tạo thì cập nhật kết quả và ẩn lỗi cũ.
+  void _clearScoreError() => setState(() => _scoreError = null);
+
   void _markChanged() {
     if (!_hasUnsavedChanges && mounted) {
       setState(() => _hasUnsavedChanges = true);
@@ -350,9 +353,9 @@ class _MatchJournalFormState extends State<MatchJournalForm> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(child: _buildCounterField(_goals, 'Bàn thắng')),
+                    Expanded(child: _buildCounterField(_goals, 'Bàn thắng', onChanged: _clearScoreError)),
                     const SizedBox(width: 12),
-                    Expanded(child: _buildCounterField(_assists, 'Kiến tạo')),
+                    Expanded(child: _buildCounterField(_assists, 'Kiến tạo', onChanged: _clearScoreError)),
                   ],
                 ),
                 if (_scoreError != null)
@@ -493,11 +496,14 @@ class _MatchJournalFormState extends State<MatchJournalForm> {
           textEditingController: _opponent,
           focusNode: _opponentFocus,
           optionsBuilder: (value) {
-            final q = MatchJournal.normalizeOpponent(value.text);
+            final q = MatchJournal.searchKey(value.text);
             if (q.isEmpty) return widget.opponentSuggestions;
-            return widget.opponentSuggestions.where(
-              (o) => MatchJournal.normalizeOpponent(o).contains(q) && MatchJournal.normalizeOpponent(o) != q,
-            );
+            return widget.opponentSuggestions.where((o) {
+              final key = MatchJournal.searchKey(o);
+              // Ẩn gợi ý khi đã gõ đúng y hệt tên đó.
+              return key.contains(q) &&
+                  MatchJournal.normalizeOpponent(o) != MatchJournal.normalizeOpponent(value.text);
+            });
           },
           fieldViewBuilder: (context, controller, focusNode, onSubmit) => TextFormField(
             controller: controller,
@@ -590,12 +596,12 @@ class _MatchJournalFormState extends State<MatchJournalForm> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _buildCounterField(_scoreFor, 'Đội mình', onChanged: () => setState(() {}))),
+              Expanded(child: _buildCounterField(_scoreFor, 'Đội mình', onChanged: _clearScoreError)),
               const Padding(
                 padding: EdgeInsets.only(top: 30, left: 8, right: 8),
                 child: Text('–', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
               ),
-              Expanded(child: _buildCounterField(_scoreAgainst, 'Đối thủ', onChanged: () => setState(() {}))),
+              Expanded(child: _buildCounterField(_scoreAgainst, 'Đối thủ', onChanged: _clearScoreError)),
             ],
           ),
       ],
