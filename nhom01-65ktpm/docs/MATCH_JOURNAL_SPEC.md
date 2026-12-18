@@ -26,6 +26,18 @@ Phân hệ **Nhật ký Trận đấu & Buổi tập (Match Journal)** là nơi 
    - Tải tệp hình ảnh lên Supabase Storage bucket (`match-photos`), lưu đường link public URL vào CSDL.
 4. **Đồng Bộ Tự Động Sang Phân Hệ 5 (Analytics):**
    - Số trận đấu, tổng bàn thắng, tổng kiến tạo và điểm phong độ trung bình được tự động cung cấp cho Phân hệ 5 để hiển thị lên thẻ KPIs thành tích cầu thủ.
+5. **Thông Tin Trận Đấu & Lịch Sử Đối Đầu (mở rộng v2):**
+   - Ghi tên đối thủ (gợi ý từ các đối thủ đã gặp), tỉ số đội mình – đối thủ, sân nhà/sân khách, số phút thi đấu và vị trí đá trong trận.
+   - Kết quả *Thắng / Hòa / Thua* tự suy ra từ tỉ số; kiểm tra bàn thắng + kiến tạo cá nhân không vượt số bàn của đội.
+   - Nút **Đối đầu** trên thanh tiêu đề: danh sách đối thủ kèm thắng/hòa/thua; chạm tên đối thủ (trên thẻ nhật ký hoặc trong danh sách) để xem số trận, tỉ lệ thắng, bàn & kiến tạo cá nhân, sao trung bình, hiệu số đội và từng lần gặp.
+   - Chỉ thống kê **theo từng đối thủ**; thống kê tổng vẫn thuộc Phân hệ 5.
+6. **Thẻ Tình Huống Tự Đánh Giá (mở rộng v2):**
+   - Chọn nhanh thẻ *Làm tốt* (Dứt điểm tốt, Pressing tốt, ...) và *Cần khắc phục* (Mất bóng, Chuyền hỏng, ...) cho cả trận đấu và buổi tập.
+   - Ô **Lỗi lặp lại** đầu Tab 3: thẻ điểm yếu xuất hiện từ 2 lần trở lên trong 5 nhật ký gần nhất; chạm để lọc các nhật ký có lỗi đó.
+   - Tìm kiếm theo tên đối thủ và theo thẻ.
+7. **Thẻ Trận Đấu Chia Sẻ (mở rộng v2):**
+   - Nút chia sẻ trên mỗi nhật ký mở thẻ tóm tắt (tỉ số, kết quả, sao, bàn, kiến tạo, số phút, thẻ tình huống, ảnh sân làm nền, tên cầu thủ).
+   - Chụp thẻ thành ảnh PNG (`RepaintBoundary`) và chia sẻ qua `share_plus`; trên web không hỗ trợ chia sẻ file thì tự tải ảnh về.
 
 ---
 
@@ -35,14 +47,18 @@ Phân hệ **Nhật ký Trận đấu & Buổi tập (Match Journal)** là nơi 
 nhom01-65ktpm/src/
 ├── lib/
 │   ├── models/
-│   │   └── match_journal_model.dart     # Thực thể MatchJournalModel
+│   │   ├── match_journal.dart              # Thực thể MatchJournal (+ cột v2, kết quả, thẻ)
+│   │   └── match_insights.dart             # Đối đầu theo đối thủ & thẻ lỗi lặp lại
 │   ├── services/
-│   │   └── match_journal_service.dart   # Dịch vụ CRUD bảng match_journals & upload ảnh Storage
+│   │   └── match_journal_service.dart      # CRUD bảng match_journals & upload ảnh Storage
 │   └── screens/
-│       ├── match_journal_screen.dart    # Giao diện danh sách nhật ký (Tab 3)
-│       └── match_journal_form_screen.dart# Form thêm mới / chỉnh sửa nhật ký
+│       ├── match_journal_screen.dart       # Danh sách nhật ký (Tab 3), ô Lỗi lặp lại
+│       ├── match_journal_form_screen.dart  # Form thêm / sửa: thông tin trận, thẻ tình huống
+│       ├── match_head_to_head_sheet.dart   # Danh sách đối thủ & chi tiết đối đầu
+│       └── match_share_sheet.dart          # Thẻ trận đấu + chia sẻ ảnh (share_plus)
 └── test/
-    └── match_journal_test.dart          # Bộ Unit Test kiểm thử Model & logic nhật ký
+    ├── match_journal_test.dart             # Unit test Model & sắp xếp
+    └── match_journal_v2_test.dart          # Test v2: đối đầu, thẻ lặp lại, form, thẻ chia sẻ
 ```
 
 ---
@@ -61,3 +77,12 @@ nhom01-65ktpm/src/
 | `review_content`| TEXT | | Nhận xét chuyên môn sau trận |
 | `image_url` | TEXT | | Link ảnh sân bóng từ Supabase Storage |
 | `created_at` | TIMESTAMPTZ| DEFAULT NOW() | Thời điểm tạo nhật ký |
+| `opponent` *(v2)* | TEXT | | Tên đội đối thủ |
+| `score_for` *(v2)* | INT | CHECK (>= 0) | Bàn đội mình |
+| `score_against` *(v2)* | INT | CHECK (>= 0) | Bàn đội đối thủ |
+| `minutes_played` *(v2)* | INT | CHECK (0 - 150) | Số phút thi đấu |
+| `position` *(v2)* | TEXT | | Vị trí đá trong trận |
+| `is_home` *(v2)* | BOOLEAN | | Sân nhà (true) / sân khách (false) |
+| `tags` *(v2)* | TEXT[] | NOT NULL DEFAULT '{}' | Thẻ tình huống tự đánh giá |
+
+> **Nâng cấp CSDL đang chạy:** mở Supabase Dashboard → SQL Editor, chạy `Database/migrations/2026_12_match_journal_v2.sql` (chỉ thêm cột, chạy lại không lỗi). Nếu chưa chạy, app báo rõ lỗi thiếu cột khi lưu nhật ký thay vì lỗi khó hiểu. Các cột cũ (`goals`, `assists`, `rating`) giữ nguyên nên Phân hệ 5 không bị ảnh hưởng.

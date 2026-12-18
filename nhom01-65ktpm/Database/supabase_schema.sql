@@ -77,6 +77,14 @@ CREATE TABLE IF NOT EXISTS public.match_journals (
     assists INT DEFAULT 0,                        -- Số kiến tạo
     review_content TEXT,                          -- Đánh giá phong độ, cảm nghĩ
     image_url TEXT,                               -- Link ảnh sân bóng từ Supabase Storage
+    -- Mở rộng v2 (xem Database/migrations/2026_12_match_journal_v2.sql)
+    opponent TEXT,                                -- Tên đội đối thủ
+    score_for INT CHECK (score_for IS NULL OR score_for >= 0),             -- Bàn đội mình
+    score_against INT CHECK (score_against IS NULL OR score_against >= 0), -- Bàn đối thủ
+    minutes_played INT CHECK (minutes_played IS NULL OR (minutes_played >= 0 AND minutes_played <= 150)),
+    position TEXT,                                -- Vị trí đá trong trận
+    is_home BOOLEAN,                              -- Sân nhà / sân khách
+    tags TEXT[] NOT NULL DEFAULT '{}',            -- Thẻ tình huống tự đánh giá
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 

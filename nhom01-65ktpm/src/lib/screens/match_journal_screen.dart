@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
+import '../models/match_insights.dart';
 import '../models/match_journal.dart';
 import '../services/auth_service.dart';
 import '../services/match_journal_service.dart';
+import 'match_head_to_head_sheet.dart';
+import 'match_journal_form_screen.dart';
+import 'match_share_sheet.dart';
 
 /// Nhật ký trận đấu & buổi tập — Hà Văn Phong.
-/// Ghi phong độ 1–5 sao, bàn thắng, kiến tạo, nhận xét, ảnh sân.
+/// Ghi phong độ 1–5 sao, bàn thắng, kiến tạo, nhận xét, ảnh sân,
+/// đối thủ + tỉ số (lịch sử đối đầu), thẻ tình huống và thẻ chia sẻ.
 class MatchJournalScreen extends StatefulWidget {
   const MatchJournalScreen({super.key});
 
@@ -85,7 +88,12 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => _JournalForm(existing: existing, service: _service, userId: user.id),
+      builder: (_) => MatchJournalForm(
+        existing: existing,
+        service: _service,
+        userId: user.id,
+        opponentSuggestions: MatchInsights.opponentNames(_items),
+      ),
     );
     if (saved == true) _load();
   }
@@ -131,6 +139,13 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF131C2E),
         title: const Text('NHẬT KÝ TRẬN ĐẤU & HIỆU SUẤT', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+        actions: [
+          IconButton(
+            tooltip: 'Lịch sử đối đầu',
+            icon: const Icon(Icons.compare_arrows),
+            onPressed: _loading || _error != null ? null : () => showOpponentsSheet(context, _items),
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: const Color(0xFF10B981),
@@ -172,6 +187,9 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
                       ),
                     ),
 
+                    // 1b. Lỗi lặp lại trong 5 nhật ký gần nhất (từ thẻ tình huống)
+                    _buildRecurringWeaknessBanner(),
+
                     // 2. Thanh tìm kiếm và Bộ lọc
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -182,7 +200,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
                             onChanged: (val) => setState(() => _searchQuery = val),
                             style: const TextStyle(color: Colors.white, fontSize: 13),
                             decoration: InputDecoration(
-                              hintText: 'Tìm kiếm nhận xét, ngày, loại...',
+                              hintText: 'Tìm nhận xét, đối thủ, thẻ, ngày...',
                               hintStyle: const TextStyle(color: Color(0xFF64748B)),
                               prefixIcon: const Icon(Icons.search, color: Color(0xFF94A3B8), size: 20),
                               suffixIcon: _searchQuery.isNotEmpty
@@ -231,6 +249,50 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
                     ),
                   ],
                 ),
+    );
+  }
+
+  Widget _buildRecurringWeaknessBanner() {
+    final recurring = MatchInsights.recurringTags(_items);
+    if (recurring.isEmpty) return const SizedBox.shrink();
+    final top = recurring.first;
+    final others = recurring.skip(1).take(2).map((t) => t.tag).join(', ');
+    return GestureDetector(
+      onTap: () {
+        _searchController.text = top.tag;
+        setState(() => _searchQuery = top.tag);
+      },
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEF4444).withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.5)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.repeat, color: Color(0xFFFCA5A5), size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 12),
+                  children: [
+                    const TextSpan(text: 'Lỗi lặp lại: '),
+                    TextSpan(
+                      text: '${top.tag} (${top.count}/5 trận gần nhất)',
+                      style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white),
+                    ),
+                    if (others.isNotEmpty) TextSpan(text: ' • cũng hay gặp: $others'),
+                  ],
+                ),
+              ),
+            ),
+            const Icon(Icons.search, color: Color(0xFFFCA5A5), size: 16),
+          ],
+        ),
+      ),
     );
   }
 
@@ -428,7 +490,9 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
         final matchReview = (item.reviewContent ?? '').toLowerCase().contains(q);
         final matchType = item.matchType.toLowerCase().contains(q);
         final matchDate = item.dateLabel.contains(q);
-        return matchReview || matchType || matchDate;
+        final matchOpponent = (item.opponent ?? '').toLowerCase().contains(q);
+        final matchTag = item.tags.any((t) => t.toLowerCase().contains(q));
+        return matchReview || matchType || matchDate || matchOpponent || matchTag;
       }
       return true;
     }).toList();
@@ -554,6 +618,10 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
                       '${j.matchType} • ${j.dateLabel}',
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
                     ),
+                    if (j.matchType == 'Trận đấu' && (j.hasOpponent || j.hasScore)) ...[
+                      const SizedBox(height: 4),
+                      _buildMatchupLine(j),
+                    ],
                     const SizedBox(height: 4),
                     Text(
                       '${'★' * j.rating}${'☆' * (5 - j.rating)}   ${j.goals} bàn • ${j.assists} kiến tạo',
@@ -568,17 +636,104 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
                         style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
                       ),
                     ],
+                    if (j.tags.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      _buildTagChips(j),
+                    ],
                   ],
                 ),
               ),
-              IconButton(
-                onPressed: () => _remove(j),
-                icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444)),
+              Column(
+                children: [
+                  IconButton(
+                    tooltip: 'Chia sẻ thẻ trận đấu',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => showMatchShareSheet(context, j),
+                    icon: const Icon(Icons.ios_share, color: Color(0xFF38BDF8), size: 20),
+                  ),
+                  IconButton(
+                    tooltip: 'Xóa',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => _remove(j),
+                    icon: const Icon(Icons.delete_outline, color: Color(0xFFEF4444), size: 20),
+                  ),
+                ],
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  /// "vs Đối thủ  3 - 1  THẮNG" — chạm tên đối thủ để xem lịch sử đối đầu.
+  Widget _buildMatchupLine(MatchJournal j) {
+    final color = resultColor(j.result);
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        if (j.hasOpponent)
+          InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: () => showHeadToHeadSheet(context, _items, j.opponent!),
+            child: Text(
+              'vs ${j.opponent!.trim()}',
+              style: const TextStyle(
+                color: Color(0xFF38BDF8),
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+                decoration: TextDecoration.underline,
+                decorationColor: Color(0xFF38BDF8),
+              ),
+            ),
+          ),
+        if (j.scoreLabel != null)
+          Text(j.scoreLabel!, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+        if (j.result != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              j.result!.toUpperCase(),
+              style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w900),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildTagChips(MatchJournal j) {
+    const maxShown = 3;
+    final shown = j.tags.take(maxShown).toList();
+    return Wrap(
+      spacing: 4,
+      runSpacing: 4,
+      children: [
+        for (final t in shown)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              color: (MatchJournal.strengthTags.contains(t) ? const Color(0xFF10B981) : const Color(0xFFEF4444))
+                  .withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              t,
+              style: TextStyle(
+                color: MatchJournal.strengthTags.contains(t) ? const Color(0xFF6EE7B7) : const Color(0xFFFCA5A5),
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        if (j.tags.length > maxShown)
+          Text('+${j.tags.length - maxShown}', style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
+      ],
     );
   }
 
@@ -591,424 +746,6 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
         borderRadius: BorderRadius.circular(10),
       ),
       child: const Icon(Icons.stadium, color: Color(0xFF10B981)),
-    );
-  }
-}
-
-class _JournalForm extends StatefulWidget {
-  final MatchJournal? existing;
-  final MatchJournalService service;
-  final String userId;
-
-  const _JournalForm({required this.existing, required this.service, required this.userId});
-
-  @override
-  State<_JournalForm> createState() => _JournalFormState();
-}
-
-class _JournalFormState extends State<_JournalForm> {
-  final _formKey = GlobalKey<FormState>();
-  late DateTime _date;
-  late String _type;
-  late int _rating;
-  late final TextEditingController _goals;
-  late final TextEditingController _assists;
-  late final TextEditingController _review;
-  String? _dateError;
-  String? _imageUrl;
-  XFile? _picked;
-  bool _saving = false;
-  bool _hasUnsavedChanges = false;
-  bool _saved = false;
-  bool _allowPop = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final e = widget.existing;
-    _date = e?.date ?? DateTime.now();
-    _type = e?.matchType ?? 'Trận đấu';
-    _rating = e?.rating ?? 3;
-    _goals = TextEditingController(text: '${e?.goals ?? 0}');
-    _assists = TextEditingController(text: '${e?.assists ?? 0}');
-    _review = TextEditingController(text: e?.reviewContent ?? '');
-    _imageUrl = e?.imageUrl;
-    _goals.addListener(_markChanged);
-    _assists.addListener(_markChanged);
-    _review.addListener(_markChanged);
-  }
-
-  void _markChanged() {
-    if (!_hasUnsavedChanges && mounted) {
-      setState(() => _hasUnsavedChanges = true);
-    }
-  }
-
-  Future<bool> _confirmDiscard() async {
-    if (!_hasUnsavedChanges || _saved) return true;
-    return await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            backgroundColor: const Color(0xFF162032),
-            title: const Text('Bỏ thay đổi chưa lưu?', style: TextStyle(color: Colors.white)),
-            content: const Text(
-              'Thông tin bạn vừa nhập sẽ bị mất nếu thoát form.',
-              style: TextStyle(color: Color(0xFF94A3B8)),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Ở lại'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Bỏ thay đổi', style: TextStyle(color: Color(0xFFEF4444))),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
-
-  @override
-  void dispose() {
-    _goals.dispose();
-    _assists.dispose();
-    _review.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickDate() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now().add(const Duration(days: 1)),
-    );
-      if (picked != null) {
-        setState(() {
-          _date = picked;
-          _dateError = null;
-          _hasUnsavedChanges = true;
-        });
-      }
-  }
-
-  Future<void> _pickImage(ImageSource source) async {
-    try {
-      final ImagePicker picker = ImagePicker();
-      final XFile? file = await picker.pickImage(
-        source: source,
-        maxWidth: 1280,
-        maxHeight: 1280,
-        imageQuality: 75,
-      );
-      if (file != null) {
-        setState(() {
-          _picked = file;
-          _hasUnsavedChanges = true;
-        });
-      }
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Không thể mở máy ảnh/thư viện: $e'),
-          backgroundColor: const Color(0xFFEF4444),
-        ),
-      );
-    }
-  }
-
-  void _adjustCounter(TextEditingController controller, int delta) {
-    final current = int.tryParse(controller.text.trim()) ?? 0;
-    final next = current + delta;
-    if (next < 0) return;
-    controller.text = '$next';
-    _formKey.currentState?.validate();
-  }
-
-  Future<void> _save() async {
-    if (_date.isAfter(DateTime.now())) {
-      setState(() => _dateError = 'Ngày nhật ký không được ở tương lai.');
-      return;
-    }
-    if (!_formKey.currentState!.validate()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Vui lòng kiểm tra lại thông tin số bàn thắng và kiến tạo!'),
-          backgroundColor: Color(0xFFEF4444),
-          duration: Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
-
-    final goals = _type == 'Trận đấu' ? int.tryParse(_goals.text.trim()) ?? 0 : 0;
-    final assists = _type == 'Trận đấu' ? int.tryParse(_assists.text.trim()) ?? 0 : 0;
-
-    setState(() => _saving = true);
-    try {
-      var url = _imageUrl;
-      if (_picked != null) {
-        final bytes = await _picked!.readAsBytes();
-        final ext = _picked!.name.contains('.') ? _picked!.name.split('.').last : 'jpg';
-        url = await widget.service.uploadPhoto(
-          userId: widget.userId,
-          bytes: bytes,
-          fileExtension: ext,
-        );
-      }
-      await widget.service.save(MatchJournal(
-        id: widget.existing?.id,
-        userId: widget.userId,
-        date: DateTime(_date.year, _date.month, _date.day),
-        matchType: _type,
-        rating: _rating,
-        goals: goals,
-        assists: assists,
-        reviewContent: _review.text.trim().isEmpty ? null : _review.text.trim(),
-        imageUrl: url,
-      ));
-      if (!mounted) return;
-      _saved = true;
-      Navigator.pop(context, true);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lỗi lưu: $e')));
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bottom = MediaQuery.of(context).viewInsets.bottom;
-    return PopScope(
-      canPop: !_hasUnsavedChanges || _saved || _allowPop,
-      onPopInvokedWithResult: (didPop, result) async {
-        if (didPop || _saved || _allowPop) return;
-        final discard = await _confirmDiscard();
-        if (!mounted) return;
-        if (discard) {
-          setState(() => _allowPop = true);
-          Navigator.of(this.context).pop(false);
-        }
-      },
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 16, 20, bottom + 20),
-        child: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('GHI NHẬT KÝ', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 8),
-              const Text(
-                'Hôm nay xử lý bóng tốt pha nào? Pha nào bị mất bóng cần sửa?',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  for (final t in MatchJournal.types) ...[
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Center(child: Text(t)),
-                          selected: _type == t,
-                          selectedColor: const Color(0xFF10B981),
-                          onSelected: (_) => setState(() {
-                            _type = t;
-                            _hasUnsavedChanges = true;
-                          }),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  '${_date.day.toString().padLeft(2, '0')}/${_date.month.toString().padLeft(2, '0')}/${_date.year}',
-                  style: const TextStyle(color: Colors.white),
-                ),
-                trailing: const Icon(Icons.calendar_today, color: Color(0xFF38BDF8)),
-                onTap: _pickDate,
-              ),
-              if (_dateError != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      _dateError!,
-                      style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12),
-                    ),
-                  ),
-                ),
-              const Text('Phong độ', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
-              Row(
-                children: List.generate(5, (i) {
-                  final n = i + 1;
-                  return IconButton(
-                    onPressed: () => setState(() {
-                      _rating = n;
-                      _hasUnsavedChanges = true;
-                    }),
-                    icon: Icon(n <= _rating ? Icons.star : Icons.star_border, color: const Color(0xFFF59E0B)),
-                  );
-                }),
-              ),
-              const SizedBox(height: 6),
-              if (_type == 'Trận đấu') ...[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: _buildCounterField(_goals, 'Bàn thắng')),
-                    const SizedBox(width: 12),
-                    Expanded(child: _buildCounterField(_assists, 'Kiến tạo')),
-                  ],
-                ),
-              ] else ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0B111E),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF233352)),
-                  ),
-                  child: const Text(
-                    'Thống kê bàn thắng và kiến tạo chỉ áp dụng cho nhật ký trận đấu.',
-                    style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: _review,
-                maxLines: 3,
-                maxLength: 500,
-                textCapitalization: TextCapitalization.sentences,
-                style: const TextStyle(color: Colors.white),
-                decoration: InputDecoration(
-                  labelText: 'Nhận xét sau trận',
-                  labelStyle: const TextStyle(color: Color(0xFF94A3B8)),
-                  hintText: 'Xử lý bóng, chuyền, sút, tranh chấp...',
-                  hintStyle: const TextStyle(color: Color(0xFF475569)),
-                  counterStyle: const TextStyle(color: Color(0xFF64748B), fontSize: 10),
-                  filled: true,
-                  fillColor: const Color(0xFF0B111E),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF233352))),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF233352))),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFF10B981), width: 1.5)),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  TextButton.icon(
-                    onPressed: () => _pickImage(ImageSource.gallery),
-                    icon: const Icon(Icons.photo_library),
-                    label: const Text('Chọn ảnh'),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => _pickImage(ImageSource.camera),
-                    icon: const Icon(Icons.photo_camera),
-                    label: const Text('Chụp'),
-                  ),
-                  Expanded(
-                    child: Text(
-                      _picked?.name ?? (_imageUrl == null ? 'Chưa có ảnh' : 'Đã có ảnh'),
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.black),
-                  onPressed: _saving ? null : _save,
-                  child: Text(_saving ? 'Đang lưu...' : 'LƯU NHẬT KÝ', style: const TextStyle(fontWeight: FontWeight.w900)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-      ),
-    );
-  }
-
-  Widget _buildCounterField(TextEditingController controller, String label) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 6),
-        Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFF0B111E),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFF233352)),
-          ),
-          child: Row(
-            children: [
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                splashRadius: 18,
-                icon: const Icon(Icons.remove, size: 18, color: Color(0xFF94A3B8)),
-                onPressed: () => _adjustCounter(controller, -1),
-              ),
-              Expanded(
-                child: TextFormField(
-                  controller: controller,
-                  keyboardType: TextInputType.number,
-                  textAlign: TextAlign.center,
-                  inputFormatters: [
-                    FilteringTextInputFormatter.digitsOnly,
-                  ],
-                  validator: (val) {
-                    if (val == null || val.trim().isEmpty) {
-                      return 'Nhập số';
-                    }
-                    final n = int.tryParse(val.trim());
-                    if (n == null || n < 0) {
-                      return 'Cần số ≥ 0';
-                    }
-                    return null;
-                  },
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 8),
-                    border: InputBorder.none,
-                    errorStyle: TextStyle(fontSize: 10, color: Color(0xFFEF4444)),
-                  ),
-                ),
-              ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                splashRadius: 18,
-                icon: const Icon(Icons.add, size: 18, color: Color(0xFF10B981)),
-                onPressed: () => _adjustCounter(controller, 1),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

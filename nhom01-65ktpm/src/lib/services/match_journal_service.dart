@@ -3,6 +3,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../main.dart';
 import '../models/match_journal.dart';
 
+/// Lỗi khi bảng `match_journals` trên Supabase chưa có các cột mở rộng v2.
+class MatchJournalSchemaException implements Exception {
+  const MatchJournalSchemaException();
+
+  @override
+  String toString() =>
+      'CSDL chưa có cột mở rộng (đối thủ, tỉ số, thẻ tình huống). '
+      'Hãy chạy file Database/migrations/2026_12_match_journal_v2.sql '
+      'trong Supabase SQL Editor.';
+}
+
 /// CRUD bảng `match_journals`. Ảnh lưu URL vào cột `image_url` có sẵn.
 class MatchJournalService {
   final SupabaseClient _client;
@@ -21,21 +32,35 @@ class MatchJournalService {
   }
 
   Future<MatchJournal> save(MatchJournal journal) async {
-    if (journal.id == null) {
+    try {
+      if (journal.id == null) {
+        final row = await _client
+            .from('match_journals')
+            .insert(journal.toJson())
+            .select()
+            .single();
+        return MatchJournal.fromJson(row);
+      }
       final row = await _client
           .from('match_journals')
-          .insert(journal.toJson())
+          .update(journal.toJson())
+          .eq('id', journal.id!)
           .select()
           .single();
       return MatchJournal.fromJson(row);
+    } on PostgrestException catch (e) {
+      if (isMissingV2Column(e)) {
+        throw const MatchJournalSchemaException();
+      }
+      rethrow;
     }
-    final row = await _client
-        .from('match_journals')
-        .update(journal.toJson())
-        .eq('id', journal.id!)
-        .select()
-        .single();
-    return MatchJournal.fromJson(row);
+  }
+
+  /// CSDL chưa chạy migration v2 → PostgREST báo không tìm thấy cột.
+  static bool isMissingV2Column(PostgrestException e) {
+    final msg = e.message.toLowerCase();
+    final mentionsV2 = MatchJournal.v2Columns.any((c) => msg.contains("'$c'"));
+    return mentionsV2 && (e.code == 'PGRST204' || msg.contains('column'));
   }
 
   Future<void> delete(int id) async {
