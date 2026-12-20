@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../main.dart';
 import '../models/coach_message.dart';
@@ -28,11 +29,13 @@ class CoachAskResult {
   final CoachMessage userMessage;
   final CoachMessage coachMessage;
   final bool cloudSynced;
+  final String? cloudError;
 
   const CoachAskResult({
     required this.userMessage,
     required this.coachMessage,
     required this.cloudSynced,
+    this.cloudError,
   });
 }
 
@@ -49,7 +52,7 @@ class AiCoachService {
     SmartCoachEngine? smartEngine,
     PlayerContextAggregator? contextAggregator,
     CoachCloudInvoker? cloudInvoker,
-    this.cloudTimeout = const Duration(seconds: 8),
+    this.cloudTimeout = const Duration(seconds: 20),
   })  : _client = client ?? _tryDefaultClient(),
         _smartEngine = smartEngine ?? const SmartCoachEngine(),
         _contextAggregator =
@@ -108,14 +111,24 @@ class AiCoachService {
     final userSaved = await _tryPersistMessage(userMsg);
 
     String? cloudReply;
+    String? cloudError;
     try {
       cloudReply = await _invokeCloud(
         trimmedQuestion,
         context,
         recentHistory,
       ).timeout(cloudTimeout);
-    } catch (_) {
+      if (cloudReply == null || cloudReply.trim().isEmpty) {
+        cloudError = 'Edge Function trả về rỗng';
+      }
+    } on FunctionException catch (e) {
       cloudReply = null;
+      cloudError = 'HTTP ${e.status}: ${e.details ?? e.reasonPhrase ?? 'Lỗi Edge Function'}';
+      debugPrint('AI Cloud FunctionException: $cloudError');
+    } catch (e) {
+      cloudReply = null;
+      cloudError = '$e';
+      debugPrint('AI Cloud fallback error: $cloudError');
     }
 
     final useCloud = cloudReply != null && cloudReply.trim().isNotEmpty;
@@ -138,6 +151,7 @@ class AiCoachService {
       userMessage: userSaved ?? userMsg,
       coachMessage: coachSaved ?? coachMsg,
       cloudSynced: userSaved != null && coachSaved != null,
+      cloudError: useCloud ? null : cloudError,
     );
   }
 
@@ -180,7 +194,9 @@ class AiCoachService {
       },
     );
 
-    if (response.status != 200) return null;
+    if (response.status != 200) {
+      throw StateError('HTTP ${response.status}: ${response.data}');
+    }
 
     final data = response.data;
     if (data is Map) {

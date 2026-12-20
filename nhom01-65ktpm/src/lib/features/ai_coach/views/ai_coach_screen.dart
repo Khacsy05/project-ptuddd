@@ -44,6 +44,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
   bool _loading = true;
   bool _sending = false;
   bool _cloudSynced = true;
+  String? _lastCloudError;
   String? _authError;
 
   @override
@@ -123,6 +124,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
       setState(() {
         _messages = [..._messages, result.userMessage, result.coachMessage];
         _cloudSynced = _cloudSynced && result.cloudSynced;
+        _lastCloudError = result.cloudError;
       });
       _scrollToBottom();
     } finally {
@@ -170,7 +172,10 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
     if (ok != true) return;
     await _service.clearHistory(uid);
     if (!mounted) return;
-    setState(() => _messages = []);
+    setState(() {
+      _messages = [];
+      _lastCloudError = null;
+    });
   }
 
   @override
@@ -217,6 +222,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                   children: [
                     _buildContextStrip(),
                     if (!_cloudSynced) _buildOfflineNotice(),
+                    if (_lastCloudError != null) _buildCloudErrorBanner(),
                     Expanded(
                       child: _messages.isEmpty
                           ? _buildEmptyState()
@@ -298,6 +304,20 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
       child: const Text(
         'Chưa đồng bộ lịch sử lên cloud — đang dùng phiên trò chuyện hiện tại.',
         style: TextStyle(color: _warningColor, fontSize: 11),
+      ),
+    );
+  }
+
+  Widget _buildCloudErrorBanner() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      color: _dangerColor.withValues(alpha: 0.14),
+      child: Text(
+        'AI Cloud fallback (${_lastCloudError!})',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 11),
       ),
     );
   }

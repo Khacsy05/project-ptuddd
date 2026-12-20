@@ -50,6 +50,8 @@ void main() {
     );
     expect(errorRes.coachMessage.source, CoachMessage.sourceSmartCoach);
     expect(errorRes.coachMessage.content, contains('Đau cổ chân'));
+    expect(errorRes.cloudError, isNotNull);
+    expect(errorRes.cloudError, contains('503'));
 
     final emptyService = AiCoachService(
       cloudInvoker: (_, __, ___) async => '   ',

@@ -60,6 +60,7 @@ class _FakeAiCoachService extends AiCoachService {
       userMessage: userMsg,
       coachMessage: coachMsg,
       cloudSynced: fakeCloudSynced,
+      cloudError: useCloudReply ? null : 'Edge Function 401 Invalid JWT',
     );
   }
 
@@ -140,6 +141,7 @@ void main() {
 
     expect(service.askCalls, 1);
     expect(find.text('Smart Coach'), findsOneWidget);
+    expect(find.textContaining('401 Invalid JWT'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('ai_coach_clear_button')));
     await tester.pumpAndSettle();
