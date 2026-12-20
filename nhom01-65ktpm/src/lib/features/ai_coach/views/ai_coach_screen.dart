@@ -315,7 +315,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
       color: _dangerColor.withValues(alpha: 0.14),
       child: Text(
         'AI Cloud fallback (${_lastCloudError!})',
-        maxLines: 2,
+        maxLines: 4,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(color: Color(0xFFFCA5A5), fontSize: 11),
       ),

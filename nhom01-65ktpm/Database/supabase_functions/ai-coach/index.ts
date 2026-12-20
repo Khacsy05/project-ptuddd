@@ -72,52 +72,81 @@ Deno.serve(async (req: Request) => {
       .filter(Boolean)
       .join("\n\n");
 
-    const model = Deno.env.get("GEMINI_MODEL")?.trim() || "gemini-2.5-flash";
-    const endpoint =
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+    const envModel = Deno.env.get("GEMINI_MODEL")?.trim();
+    const candidateModels = Array.from(
+      new Set([
+        ...(envModel ? [envModel] : []),
+        "gemini-2.5-flash",
+        "gemini-2.0-flash",
+        "gemini-1.5-flash",
+      ]),
+    );
 
-    const upstream = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        system_instruction: {
-          parts: [{ text: systemInstruction }],
-        },
-        contents: [
-          {
-            role: "user",
-            parts: [{ text: userPrompt }],
+    let lastStatus = 503;
+    let lastErrorMessage = "Unknown Gemini error";
+
+    for (const model of candidateModels) {
+      const endpoint =
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+
+      const upstream = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: {
+            parts: [{ text: systemInstruction }],
           },
-        ],
-        generationConfig: {
-          temperature: 0.6,
-          maxOutputTokens: 600,
-        },
-      }),
-    });
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: userPrompt }],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.6,
+            maxOutputTokens: 600,
+          },
+        }),
+      });
 
-    if (!upstream.ok) {
-      const detail = await upstream.text();
-      return jsonResponse(
-        { error: "Upstream Gemini error", detail, fallback: true },
-        503,
-      );
+      if (upstream.ok) {
+        const data = await upstream.json();
+        const reply = data?.candidates?.[0]?.content?.parts
+          ?.map((p: { text?: string }) => p.text ?? "")
+          .join("")
+          .trim();
+        if (reply) {
+          return jsonResponse({ reply, source: "ai_cloud", model }, 200);
+        }
+        lastErrorMessage = `Model ${model} returned empty reply`;
+        continue;
+      }
+
+      lastStatus = upstream.status;
+      const rawText = await upstream.text();
+      try {
+        const parsed = JSON.parse(rawText);
+        lastErrorMessage = parsed?.error?.message ?? rawText;
+      } catch {
+        lastErrorMessage = rawText;
+      }
+
+      // Lỗi key sai/vô hiệu hóa (400/401/403 với API key) thì dừng ngay không cần thử model khác
+      if (
+        (lastStatus === 400 || lastStatus === 401 || lastStatus === 403) &&
+        lastErrorMessage.toLowerCase().includes("api key")
+      ) {
+        break;
+      }
     }
 
-    const data = await upstream.json();
-    const reply = data?.candidates?.[0]?.content?.parts
-      ?.map((p: { text?: string }) => p.text ?? "")
-      .join("")
-      .trim();
-
-    if (!reply) {
-      return jsonResponse(
-        { error: "Empty reply from Gemini", fallback: true },
-        503,
-      );
-    }
-
-    return jsonResponse({ reply, source: "ai_cloud" }, 200);
+    return jsonResponse(
+      {
+        error: `Gemini ${lastStatus}: ${lastErrorMessage}`,
+        fallback: true,
+      },
+      503,
+    );
   } catch (err) {
     return jsonResponse(
       { error: String(err), fallback: true },

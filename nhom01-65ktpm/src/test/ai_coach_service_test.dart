@@ -89,4 +89,15 @@ void main() {
     final cleared = await service.clearHistory('u1');
     expect(cleared, isFalse);
   });
+
+  test('formatCloudError rút gọn thông báo lỗi Gemini nhiều dòng thành 1 dòng rõ ràng',
+      () {
+    const rawDetail = {
+      'error': 'Upstream Gemini error',
+      'detail': '{\n  "error": {\n    "code": 400,\n    "message": "API key not valid."\n  }\n}',
+    };
+    final formatted = AiCoachService.formatCloudError(503, rawDetail, null);
+    expect(formatted, contains('API key not valid.'));
+    expect(formatted, isNot(contains('\n')));
+  });
 }

@@ -123,7 +123,7 @@ class AiCoachService {
       }
     } on FunctionException catch (e) {
       cloudReply = null;
-      cloudError = 'HTTP ${e.status}: ${e.details ?? e.reasonPhrase ?? 'Lỗi Edge Function'}';
+      cloudError = formatCloudError(e.status, e.details, e.reasonPhrase);
       debugPrint('AI Cloud FunctionException: $cloudError');
     } catch (e) {
       cloudReply = null;
@@ -209,6 +209,33 @@ class AiCoachService {
       } catch (_) {}
     }
     return null;
+  }
+
+  static String formatCloudError(
+    int status,
+    dynamic details,
+    String? reasonPhrase,
+  ) {
+    String? extracted;
+    if (details is Map) {
+      final rawDetail = details['detail'];
+      if (rawDetail is String) {
+        try {
+          final parsed = jsonDecode(rawDetail);
+          if (parsed is Map && parsed['error'] is Map) {
+            final err = parsed['error'] as Map;
+            extracted = 'Gemini ${err['code'] ?? status}: ${err['message'] ?? rawDetail}';
+          }
+        } catch (_) {}
+      }
+      extracted ??= details['error']?.toString() ?? details.toString();
+    } else if (details != null) {
+      extracted = details.toString();
+    }
+    final text = (extracted ?? reasonPhrase ?? 'Lỗi Edge Function')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return 'HTTP $status: $text';
   }
 
   Future<CoachMessage?> _tryPersistMessage(CoachMessage message) async {
