@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../ai_coach/views/ai_coach_screen.dart';
 import '../body_injury/views/body_injury_screen.dart';
 import '../tactical_board/views/tactical_board_list_screen.dart';
 
@@ -34,6 +35,21 @@ class ExtensionHubSection extends StatelessWidget {
               context,
               MaterialPageRoute(
                 builder: (_) => const TacticalBoardListScreen(),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        _ExtensionShortcutCard(
+          icon: Icons.smart_toy_outlined,
+          accentColor: const Color(0xFF38BDF8),
+          title: 'Trợ Lý HLV Ảo (AI Coach)',
+          subtitle: 'Tư vấn bài tập, hồi phục & chiến thuật từ dữ liệu của bạn',
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const AiCoachScreen(),
               ),
             );
           },
