@@ -1,0 +1,98 @@
+import 'package:flutter/material.dart';
+import '../body_injury/views/body_injury_screen.dart';
+
+/// Khu vực lối tắt các tính năng mở rộng gắn vào Hồ sơ Cầu thủ.
+class ExtensionHubSection extends StatelessWidget {
+  const ExtensionHubSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ExtensionShortcutCard(
+          icon: Icons.health_and_safety_outlined,
+          accentColor: const Color(0xFF10B981),
+          title: 'Sổ Tay Thể Trạng & Chấn Thương',
+          subtitle: 'Theo dõi BMI, độ sẵn sàng ra sân & quá trình hồi phục',
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const BodyInjuryScreen()),
+            );
+          },
+        ),
+        const SizedBox(height: 14),
+      ],
+    );
+  }
+}
+
+class _ExtensionShortcutCard extends StatelessWidget {
+  final IconData icon;
+  final Color accentColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _ExtensionShortcutCard({
+    required this.icon,
+    required this.accentColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        decoration: BoxDecoration(
+          color: const Color(0xFF162235),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: accentColor, size: 22),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: Color(0xFF94A3B8),
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.arrow_forward_ios, color: accentColor, size: 14),
+          ],
+        ),
+      ),
+    );
+  }
+}
