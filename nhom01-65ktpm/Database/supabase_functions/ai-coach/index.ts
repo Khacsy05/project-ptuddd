@@ -79,7 +79,6 @@ Deno.serve(async (req: Request) => {
         "gemini-3.5-flash-lite",
         "gemini-3.5-flash",
         "gemini-3-flash",
-        "gemini-2.5-flash",
       ]),
     );
 
@@ -115,8 +114,8 @@ Deno.serve(async (req: Request) => {
         .trim();
     };
 
+    const attemptErrors: string[] = [];
     let lastStatus = 503;
-    let lastErrorMessage = "Unknown Gemini error";
     let keyInvalid = false;
 
     for (const model of candidateModels) {
@@ -126,22 +125,24 @@ Deno.serve(async (req: Request) => {
         if (reply) {
           return jsonResponse({ reply, source: "ai_cloud", model }, 200);
         }
-        lastErrorMessage = `Model ${model} returned empty reply`;
+        attemptErrors.push(`${model}: empty reply`);
         continue;
       }
 
       lastStatus = upstream.status;
       const rawText = await upstream.text();
+      let msg = rawText;
       try {
         const parsed = JSON.parse(rawText);
-        lastErrorMessage = parsed?.error?.message ?? rawText;
+        msg = parsed?.error?.message ?? rawText;
       } catch {
-        lastErrorMessage = rawText;
+        msg = rawText;
       }
+      attemptErrors.push(`${model} (${lastStatus}): ${msg}`);
 
       if (
         (lastStatus === 400 || lastStatus === 401 || lastStatus === 403) &&
-        lastErrorMessage.toLowerCase().includes("api key")
+        msg.toLowerCase().includes("api key")
       ) {
         keyInvalid = true;
         break;
@@ -176,6 +177,8 @@ Deno.serve(async (req: Request) => {
             if (reply) {
               return jsonResponse({ reply, source: "ai_cloud", model }, 200);
             }
+          } else {
+            attemptErrors.push(`${model} (${upstream.status})`);
           }
         }
       }
@@ -183,7 +186,7 @@ Deno.serve(async (req: Request) => {
 
     return jsonResponse(
       {
-        error: `Gemini ${lastStatus}: ${lastErrorMessage}`,
+        error: `Gemini ${attemptErrors[0] ?? lastStatus}`,
         fallback: true,
       },
       503,
