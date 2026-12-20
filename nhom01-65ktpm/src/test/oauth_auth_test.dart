@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:src/services/auth_service.dart';
 
 void main() {
   group('Kiểm thử Đăng nhập Mạng Xã Hội (OAuth Authentication)', () {
@@ -51,6 +52,37 @@ void main() {
 
       expect(parsedName, equals('Duc Apple'));
       expect(parsedAvatar, isNull);
+    });
+
+    test('5. resolveOAuthRedirectUrl trả đúng origin hiện tại trên Web và deep link trên Mobile', () {
+      expect(
+        AuthService.resolveOAuthRedirectUrl(
+          isWeb: true,
+          baseUri: Uri.parse('http://localhost:54321/#/login'),
+        ),
+        equals('http://localhost:54321'),
+      );
+      expect(
+        AuthService.resolveOAuthRedirectUrl(
+          isWeb: true,
+          baseUri: Uri.parse('https://baller.vercel.app/login'),
+        ),
+        equals('https://baller.vercel.app'),
+      );
+      expect(
+        AuthService.resolveOAuthRedirectUrl(
+          isWeb: false,
+          baseUri: Uri.parse('http://localhost:54321'),
+        ),
+        equals('io.supabase.baller://login-callback'),
+      );
+      expect(
+        AuthService.resolveOAuthRedirectUrl(
+          isWeb: true,
+          baseUri: Uri.parse('file:///index.html'),
+        ),
+        isNull,
+      );
     });
   });
 }

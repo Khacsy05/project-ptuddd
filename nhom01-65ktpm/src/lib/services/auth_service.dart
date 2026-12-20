@@ -8,9 +8,28 @@ class AuthService {
 
   AuthService({SupabaseClient? client}) : _client = client ?? supabase;
 
+  /// Xác định Redirect URL chuẩn theo nền tảng:
+  /// - Web: dùng đúng origin hiện tại (ví dụ http://localhost:54321) để hỗ trợ mọi cổng
+  /// - Mobile: dùng deep link `io.supabase.baller://login-callback`
+  static String? resolveOAuthRedirectUrl({
+    required bool isWeb,
+    required Uri baseUri,
+  }) {
+    if (isWeb) {
+      final isHttp = baseUri.scheme == 'http' || baseUri.scheme == 'https';
+      if (isHttp && baseUri.hasAuthority && baseUri.origin.isNotEmpty) {
+        return baseUri.origin;
+      }
+      return null;
+    }
+    return 'io.supabase.baller://login-callback';
+  }
+
   /// Lấy redirect URL mặc định phù hợp cho cả Mobile (Deep link) và Web
-  String? get _defaultRedirectUrl =>
-      kIsWeb ? null : 'io.supabase.baller://login-callback';
+  String? get _defaultRedirectUrl => resolveOAuthRedirectUrl(
+        isWeb: kIsWeb,
+        baseUri: Uri.base,
+      );
 
   /// Lấy LaunchMode phù hợp cho từng nền tảng
   LaunchMode get _defaultLaunchMode =>
