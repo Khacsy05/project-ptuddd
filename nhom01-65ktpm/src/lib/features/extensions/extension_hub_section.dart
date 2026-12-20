@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../body_injury/views/body_injury_screen.dart';
+import '../tactical_board/views/tactical_board_list_screen.dart';
 
 /// Khu vực lối tắt các tính năng mở rộng gắn vào Hồ sơ Cầu thủ.
 class ExtensionHubSection extends StatelessWidget {
@@ -19,6 +20,21 @@ class ExtensionHubSection extends StatelessWidget {
             Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const BodyInjuryScreen()),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        _ExtensionShortcutCard(
+          icon: Icons.sports_soccer_outlined,
+          accentColor: const Color(0xFFF59E0B),
+          title: 'Bảng Chiến Thuật 2D',
+          subtitle: 'Thiết lập sơ đồ sân 5/7/11, vị trí chạy chỗ & ghi chú',
+          onTap: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const TacticalBoardListScreen(),
+              ),
             );
           },
         ),
