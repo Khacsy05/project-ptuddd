@@ -76,20 +76,17 @@ Deno.serve(async (req: Request) => {
     const candidateModels = Array.from(
       new Set([
         ...(envModel ? [envModel] : []),
+        "gemini-3.5-flash-lite",
+        "gemini-3.5-flash",
+        "gemini-3-flash",
         "gemini-2.5-flash",
-        "gemini-2.0-flash",
-        "gemini-1.5-flash",
       ]),
     );
 
-    let lastStatus = 503;
-    let lastErrorMessage = "Unknown Gemini error";
-
-    for (const model of candidateModels) {
+    const callGeminiModel = async (model: string) => {
       const endpoint =
         `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-
-      const upstream = await fetch(endpoint, {
+      return await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -108,13 +105,24 @@ Deno.serve(async (req: Request) => {
           },
         }),
       });
+    };
 
+    const extractReply = async (upstream: Response) => {
+      const data = await upstream.json();
+      return data?.candidates?.[0]?.content?.parts
+        ?.map((p: { text?: string }) => p.text ?? "")
+        .join("")
+        .trim();
+    };
+
+    let lastStatus = 503;
+    let lastErrorMessage = "Unknown Gemini error";
+    let keyInvalid = false;
+
+    for (const model of candidateModels) {
+      const upstream = await callGeminiModel(model);
       if (upstream.ok) {
-        const data = await upstream.json();
-        const reply = data?.candidates?.[0]?.content?.parts
-          ?.map((p: { text?: string }) => p.text ?? "")
-          .join("")
-          .trim();
+        const reply = await extractReply(upstream);
         if (reply) {
           return jsonResponse({ reply, source: "ai_cloud", model }, 200);
         }
@@ -131,12 +139,45 @@ Deno.serve(async (req: Request) => {
         lastErrorMessage = rawText;
       }
 
-      // Lỗi key sai/vô hiệu hóa (400/401/403 với API key) thì dừng ngay không cần thử model khác
       if (
         (lastStatus === 400 || lastStatus === 401 || lastStatus === 403) &&
         lastErrorMessage.toLowerCase().includes("api key")
       ) {
+        keyInvalid = true;
         break;
+      }
+    }
+
+    // Nếu các model mặc định bị 404, tự động truy vấn danh sách model khả dụng của key
+    if (!keyInvalid && lastStatus === 404) {
+      const listRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`,
+      );
+      if (listRes.ok) {
+        const listData = await listRes.json();
+        const available: string[] = (listData?.models ?? [])
+          .filter((m: { supportedGenerationMethods?: string[]; name?: string }) =>
+            Array.isArray(m.supportedGenerationMethods) &&
+            m.supportedGenerationMethods.includes("generateContent") &&
+            typeof m.name === "string"
+          )
+          .map((m: { name: string }) => m.name.replace(/^models\//, ""))
+          .sort((a: string, b: string) => {
+            const aFlash = a.includes("flash") ? 0 : 1;
+            const bFlash = b.includes("flash") ? 0 : 1;
+            return aFlash - bFlash;
+          });
+
+        for (const model of available.slice(0, 3)) {
+          if (candidateModels.includes(model)) continue;
+          const upstream = await callGeminiModel(model);
+          if (upstream.ok) {
+            const reply = await extractReply(upstream);
+            if (reply) {
+              return jsonResponse({ reply, source: "ai_cloud", model }, 200);
+            }
+          }
+        }
       }
     }
 

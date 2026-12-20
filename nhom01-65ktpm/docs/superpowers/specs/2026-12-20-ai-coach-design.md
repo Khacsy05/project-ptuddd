@@ -55,7 +55,7 @@ Bảng `public.coach_messages`:
 - Runtime Deno tiêu chuẩn của Supabase Edge Functions, đọc `GEMINI_API_KEY` từ `Deno.env.get('GEMINI_API_KEY')`.
 - Hỗ trợ đầy đủ CORS (`OPTIONS` preflight + `Access-Control-Allow-Origin: *`, `Access-Control-Allow-Headers: authorization, x-client-info, apikey, content-type`) để chạy được trên cả Mobile lẫn Flutter Web (`chrome`).
 - Nhận JSON `{ "question": string, "context": object, "history": Array<{ "role": string, "content": string }> }` (chỉ nhận các trường ngữ cảnh tóm tắt, không truyền secret/email).
-- Gọi Gemini REST API (`GEMINI_MODEL` mặc định `gemini-2.5-flash`) với system instruction tiếng Việt đóng vai HLV bóng đá cá nhân, yêu cầu:
+- Gọi Gemini REST API (`GEMINI_MODEL` mặc định `gemini-3.5-flash-lite`, kèm danh sách fallback và tự động dò `ListModels` nếu gặp 404) với system instruction tiếng Việt đóng vai HLV bóng đá cá nhân, yêu cầu:
   - Luôn kiểm tra chấn thương đang hồi phục trước khi gợi ý bài tập thể lực/va chạm.
   - Gợi ý ngắn gọn (đánh giá ngắn + 2-3 bài tập cụ thể theo vị trí + lưu ý hồi phục).
 - Trả về HTTP 200 JSON `{ "reply": "...", "source": "ai_cloud" }`. Nếu thiếu `GEMINI_API_KEY`, payload rỗng hoặc lỗi upstream, trả HTTP 503 để app tự fallback sang `SmartCoachEngine`.
