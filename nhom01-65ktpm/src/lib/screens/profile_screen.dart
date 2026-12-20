@@ -7,6 +7,7 @@ import '../services/auth_service.dart';
 import '../services/profile_service.dart';
 import 'login_screen.dart';
 import 'reminder_screen.dart';
+import '../features/extensions/extension_hub_section.dart';
 
 class ProfileScreen extends StatefulWidget {
   final void Function(int tabIndex)? onNavigateToTab;
@@ -753,6 +754,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const SizedBox(height: 14),
+              const ExtensionHubSection(),
 
               // Nút Đổi Mật Khẩu
               SizedBox(
@@ -913,6 +915,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               const SizedBox(height: 14),
+              const ExtensionHubSection(),
 
               // Nút Đổi Mật Khẩu
               SizedBox(
