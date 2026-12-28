@@ -5,6 +5,7 @@ import '../services/auth_service.dart';
 import '../services/profile_service.dart';
 import '../services/habit_service.dart';
 import '../models/player_profile_model.dart';
+import '../widgets/baller_extras_modals.dart';
 import 'profile_screen.dart';
 import 'login_screen.dart';
 import 'match_journal_screen.dart';
@@ -237,10 +238,16 @@ class _DashboardScreenState extends State<DashboardScreen>
       try {
         final habits =
             await _habitService.getHabitsForDate(user.id, currentSelectedDate);
+        final startOfWeek = DateTime(date.year, date.month, date.day)
+            .subtract(Duration(days: date.weekday - 1));
+        final endOfWeek = startOfWeek.add(const Duration(days: 6));
+        final completedDates = await _habitService.getCompletedDatesInWeek(
+            user.id, startOfWeek, endOfWeek);
         if (mounted) {
           setState(() {
             _habits.clear();
             _habits.addAll(habits);
+            _completedDatesInWeek = completedDates;
             _isLoadingHabits = false;
             _checkStreakStatus();
           });
@@ -1638,6 +1645,28 @@ class _DashboardScreenState extends State<DashboardScreen>
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Huy hiệu & Cấp bậc',
+            onPressed: () => showBallerAchievementsSheet(
+              context,
+              streakDays: _streakDays,
+              habits: _habits,
+            ),
+            icon: const Icon(Icons.emoji_events_rounded,
+                color: Color(0xFFF59E0B), size: 22),
+          ),
+          IconButton(
+            tooltip: 'Thẻ Thành Tích Cầu Thủ',
+            onPressed: () => showBallerSummaryCardDialog(
+              context,
+              profile: _userProfile,
+              streakDays: _streakDays,
+              habits: _habits,
+              selectedDate: currentSelectedDate,
+            ),
+            icon: const Icon(Icons.badge_rounded,
+                color: Color(0xFF38BDF8), size: 22),
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 14.0),
             child: InkWell(
@@ -1676,384 +1705,303 @@ class _DashboardScreenState extends State<DashboardScreen>
         ],
       ),
 
-      body: Column(
-        children: [
-          // 0. Weekly Horizontal Calendar Strip (Thanh lịch 7 ngày trong tuần)
-          _buildWeeklyCalendarStrip(),
+      body: NestedScrollView(
+        headerSliverBuilder: (context, innerBoxIsScrolled) => [
+          // 0. Weekly Horizontal Calendar Strip
+          SliverToBoxAdapter(child: _buildWeeklyCalendarStrip()),
 
-          // 1. Hero Hub: Streak + Daily Ring/Bars (Trang trọng, hiện đại)
-          Container(
-            margin: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF131D2E), Color(0xFF18243A)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFF283856), width: 1.2),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.4),
-                  offset: const Offset(0, 6),
-                  blurRadius: 16,
+          // 1. Compact Hero Hub: Streak + Tiến độ ngày
+          SliverToBoxAdapter(
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF131D2E), Color(0xFF18243A)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    // Badge Ngọn lửa Streak Pro
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            const Color(0xFFF59E0B).withValues(alpha: 0.2),
-                            const Color(0xFFD97706).withValues(alpha: 0.1),
-                          ],
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFF283856), width: 1.2),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.35),
+                    offset: const Offset(0, 4),
+                    blurRadius: 12,
+                  ),
+                ],
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      // Badge Ngọn lửa Streak Pro (Bấm để xem Huy hiệu & Cấp bậc)
+                      InkWell(
+                        onTap: () => showBallerAchievementsSheet(
+                          context,
+                          streakDays: _streakDays,
+                          habits: _habits,
                         ),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                            color:
-                                const Color(0xFFF59E0B).withValues(alpha: 0.6),
-                            width: 1.2),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.local_fire_department,
-                              color: Color(0xFFF59E0B), size: 22),
-                          const SizedBox(width: 4),
-                          Text(
-                            '$_streakDays NGÀY',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFFF59E0B),
-                              letterSpacing: 0.5,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                const Color(0xFFF59E0B).withValues(alpha: 0.2),
+                                const Color(0xFFD97706).withValues(alpha: 0.1),
+                              ],
                             ),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                                color: const Color(0xFFF59E0B)
+                                    .withValues(alpha: 0.6),
+                                width: 1.2),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-
-                    // Tiêu đề & trạng thái
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Row(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
+                              const Icon(Icons.local_fire_department,
+                                  color: Color(0xFFF59E0B), size: 20),
+                              const SizedBox(width: 4),
                               Text(
-                                'CHUỖI KỶ LUẬT',
-                                style: TextStyle(
-                                  fontSize: 12,
+                                '$_streakDays NGÀY',
+                                style: const TextStyle(
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w900,
-                                  color: Color(0xFFF8FAFC),
+                                  color: Color(0xFFF59E0B),
                                   letterSpacing: 0.5,
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _checkedInToday
-                                ? 'Đã rèn luyện hôm nay 🔥'
-                                : 'Chưa điểm danh hôm nay',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: _checkedInToday
-                                  ? const Color(0xFF22C55E)
-                                  : const Color(0xFFEF4444),
-                              fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+
+                      // Tiêu đề & trạng thái
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'CHUỖI KỶ LUẬT',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFFF8FAFC),
+                                letterSpacing: 0.5,
+                              ),
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(width: 6),
-
-                    // Badge Hoàn thành
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0A0E17),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                            color:
-                                const Color(0xFF38BDF8).withValues(alpha: 0.4)),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.task_alt,
-                              color: Color(0xFF38BDF8), size: 14),
-                          const SizedBox(width: 4),
-                          Text(
-                            '$completedCount/$totalCount',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF38BDF8),
-                              fontSize: 12,
+                            const SizedBox(height: 1),
+                            Text(
+                              _checkedInToday
+                                  ? 'Đã rèn luyện hôm nay 🔥'
+                                  : 'Chưa điểm danh hôm nay',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: _checkedInToday
+                                    ? const Color(0xFF22C55E)
+                                    : const Color(0xFFEF4444),
+                                fontWeight: FontWeight.w700,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                // Gradient Progress Bar
-                Stack(
-                  children: [
-                    Container(
-                      height: 8,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0A0E17),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    FractionallySizedBox(
-                      widthFactor: progressPercent.clamp(0.0, 1.0),
-                      child: Container(
-                        height: 8,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF10B981), Color(0xFF38BDF8)],
-                          ),
-                          borderRadius: BorderRadius.circular(8),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF10B981)
-                                  .withValues(alpha: 0.5),
-                              blurRadius: 6,
-                            )
                           ],
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
 
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Hoàn thành ${(progressPercent * 100).toInt()}% chỉ tiêu',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF94A3B8),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Row(
-                      children: [
-                        Icon(Icons.shield, color: Color(0xFF38BDF8), size: 12),
-                        SizedBox(width: 3),
-                        Text(
-                          'Kỷ luật tạo nên nhà vô địch',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFF38BDF8),
-                            fontWeight: FontWeight.w700,
-                            fontStyle: FontStyle.italic,
-                          ),
+                      const SizedBox(width: 6),
+
+                      // Badge Hoàn thành
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0A0E17),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                              color: const Color(0xFF38BDF8)
+                                  .withValues(alpha: 0.4)),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // Lối tắt mở Thống kê Phong độ (Phân hệ 5) & Bấm giờ tập luyện Drill (Phân hệ 3)
-                Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: () {
-                          if (widget.onNavigateToTab != null) {
-                            widget.onNavigateToTab!(3);
-                          } else {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (context) =>
-                                      const AnalyticsScreen()),
-                            );
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 8),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                const Color(0xFF10B981).withValues(alpha: 0.15),
-                                const Color(0xFF38BDF8).withValues(alpha: 0.10),
-                              ],
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.task_alt,
+                                color: Color(0xFF38BDF8), size: 13),
+                            const SizedBox(width: 4),
+                            Text(
+                              '$completedCount/$totalCount',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF38BDF8),
+                                fontSize: 12,
+                              ),
                             ),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Gradient Progress Bar
+                  Stack(
+                    children: [
+                      Container(
+                        height: 7,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0A0E17),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      FractionallySizedBox(
+                        widthFactor: progressPercent.clamp(0.0, 1.0),
+                        child: Container(
+                          height: 7,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF10B981), Color(0xFF38BDF8)],
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                            boxShadow: [
+                              BoxShadow(
                                 color: const Color(0xFF10B981)
-                                    .withValues(alpha: 0.3)),
-                          ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.insights,
-                                  color: Color(0xFF10B981), size: 15),
-                              SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  'Biểu đồ Thống kê',
-                                  style: TextStyle(
-                                    color: Color(0xFFF1F5F9),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
+                                    .withValues(alpha: 0.5),
+                                blurRadius: 6,
+                              )
                             ],
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: InkWell(
-                        onTap: () {
-                          if (widget.onNavigateToTab != null) {
-                            widget.onNavigateToTab!(1);
-                          } else {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (context) => const DrillListScreen()),
-                            );
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 8),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                const Color(0xFF38BDF8).withValues(alpha: 0.15),
-                                const Color(0xFF6366F1).withValues(alpha: 0.10),
-                              ],
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Hoàn thành ${(progressPercent * 100).toInt()}% chỉ tiêu',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFF94A3B8),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const Row(
+                        children: [
+                          Icon(Icons.shield,
+                              color: Color(0xFF38BDF8), size: 12),
+                          SizedBox(width: 3),
+                          Text(
+                            'Kỷ luật tạo nên nhà vô địch',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF38BDF8),
+                              fontWeight: FontWeight.w700,
+                              fontStyle: FontStyle.italic,
                             ),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                                color: const Color(0xFF38BDF8)
-                                    .withValues(alpha: 0.3)),
                           ),
-                          child: const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.timer_rounded,
-                                  color: Color(0xFF38BDF8), size: 15),
-                              SizedBox(width: 6),
-                              Flexible(
-                                child: Text(
-                                  'Bấm giờ Drill tập',
-                                  style: TextStyle(
-                                    color: Color(0xFFF1F5F9),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
 
           // 1.5. Bộ lọc tìm kiếm & Chip trạng thái bài tập
-          _buildSearchAndFilterBar(),
+          SliverToBoxAdapter(child: _buildSearchAndFilterBar()),
 
-          // 2. TabBar phân loại 3 nhóm: Kỹ thuật, Thể lực, Dinh dưỡng
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 14),
-            height: 44,
-            decoration: BoxDecoration(
-              color: const Color(0xFF131D2E),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFF283856)),
-            ),
-            child: TabBar(
-              controller: _tabController,
-              dividerColor: Colors.transparent,
-              indicator: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF10B981), Color(0xFF059669)],
+          // 2. TabBar phân loại 3 nhóm (Ghim cố định khi cuộn xuống)
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _SliverTabBarDelegate(
+              Container(
+                color: const Color(0xFF0A0E17),
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+                child: Container(
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF131D2E),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFF283856)),
+                  ),
+                  child: TabBar(
+                    controller: _tabController,
+                    dividerColor: Colors.transparent,
+                    indicator: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF10B981), Color(0xFF059669)],
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color:
+                              const Color(0xFF10B981).withValues(alpha: 0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        )
+                      ],
+                    ),
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    labelColor: Colors.black,
+                    unselectedLabelColor: const Color(0xFF94A3B8),
+                    labelStyle: const TextStyle(
+                        fontWeight: FontWeight.w900, fontSize: 13),
+                    tabs: const [
+                      Tab(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.sports_soccer, size: 15),
+                            SizedBox(width: 5),
+                            Text('Kỹ thuật'),
+                          ],
+                        ),
+                      ),
+                      Tab(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.bolt, size: 16),
+                            SizedBox(width: 4),
+                            Text('Thể lực'),
+                          ],
+                        ),
+                      ),
+                      Tab(
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.restaurant, size: 15),
+                            SizedBox(width: 5),
+                            Text('Dinh dưỡng'),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  )
-                ],
               ),
-              indicatorSize: TabBarIndicatorSize.tab,
-              labelColor: Colors.black,
-              unselectedLabelColor: const Color(0xFF94A3B8),
-              labelStyle:
-                  const TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
-              tabs: const [
-                Tab(
-                  icon: Icon(Icons.sports_soccer, size: 16),
-                  text: 'Kỹ thuật',
-                ),
-                Tab(
-                  icon: Icon(Icons.bolt, size: 16),
-                  text: 'Thể lực',
-                ),
-                Tab(
-                  icon: Icon(Icons.restaurant, size: 16),
-                  text: 'Dinh dưỡng',
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-
-          // 3. Danh sách bài tập
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildHabitsList(HabitCategory.technical),
-                _buildHabitsList(HabitCategory.fitness),
-                _buildHabitsList(HabitCategory.nutrition),
-              ],
             ),
           ),
         ],
+        // 3. Danh sách bài tập chiếm toàn bộ không gian khi cuộn
+        body: TabBarView(
+          controller: _tabController,
+          children: [
+            _buildHabitsList(HabitCategory.technical),
+            _buildHabitsList(HabitCategory.fitness),
+            _buildHabitsList(HabitCategory.nutrition),
+          ],
+        ),
       ),
 
       // Floating Action Buttons: Cả 2 nút Preset & Thêm mới
@@ -2132,18 +2080,18 @@ class _DashboardScreenState extends State<DashboardScreen>
   Widget _buildWeeklyCalendarStrip() {
     final now = DateTime.now();
     final selDate = currentSelectedDate;
-    final startOfWeek = DateTime(now.year, now.month, now.day)
-        .subtract(Duration(days: now.weekday - 1));
+    final startOfWeek = DateTime(selDate.year, selDate.month, selDate.day)
+        .subtract(Duration(days: selDate.weekday - 1));
     final weekDays =
         List.generate(7, (i) => startOfWeek.add(Duration(days: i)));
     final dayNames = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(14, 8, 14, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      margin: const EdgeInsets.fromLTRB(14, 6, 14, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: const Color(0xFF131D2E),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFF283856)),
       ),
       child: Column(
@@ -2151,51 +2099,103 @@ class _DashboardScreenState extends State<DashboardScreen>
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(Icons.calendar_month,
+                        color: Color(0xFF10B981), size: 15),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        'TUẦN ${startOfWeek.day}/${startOfWeek.month} - ${weekDays.last.day}/${weekDays.last.month}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF94A3B8),
+                          letterSpacing: 0.4,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.calendar_month,
-                      color: Color(0xFF10B981), size: 16),
-                  const SizedBox(width: 6),
-                  Text(
-                    'LỊCH KỶ LUẬT TUẦN (${startOfWeek.day}/${startOfWeek.month} - ${weekDays.last.day}/${weekDays.last.month})',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF94A3B8),
-                      letterSpacing: 0.5,
+                  if (selDate.day != now.day ||
+                      selDate.month != now.month ||
+                      selDate.year != now.year)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: InkWell(
+                        onTap: () => _changeSelectedDate(
+                            DateTime(now.year, now.month, now.day)),
+                        borderRadius: BorderRadius.circular(6),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981)
+                                .withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                                color: const Color(0xFF10B981)
+                                    .withValues(alpha: 0.4)),
+                          ),
+                          child: const Text(
+                            'Hôm nay',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF10B981),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  InkWell(
+                    onTap: () => showFullMonthCalendarModal(
+                      context,
+                      selectedDate: selDate,
+                      userId: _authService.currentUserId,
+                      habitService: _habitService,
+                      onSelectDate: _changeSelectedDate,
+                    ),
+                    borderRadius: BorderRadius.circular(6),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF38BDF8).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                            color: const Color(0xFF38BDF8)
+                                .withValues(alpha: 0.4)),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.date_range_rounded,
+                              size: 11, color: Color(0xFF38BDF8)),
+                          SizedBox(width: 4),
+                          Text(
+                            'Xem tháng',
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF38BDF8),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
-              if (selDate.day != now.day ||
-                  selDate.month != now.month ||
-                  selDate.year != now.year)
-                InkWell(
-                  onTap: () => _changeSelectedDate(
-                      DateTime(now.year, now.month, now.day)),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                          color:
-                              const Color(0xFF10B981).withValues(alpha: 0.4)),
-                    ),
-                    child: const Text(
-                      'Về hôm nay',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF10B981),
-                      ),
-                    ),
-                  ),
-                ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 5),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: List.generate(7, (index) {
@@ -2215,7 +2215,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   onTap: () => _changeSelectedDate(day),
                   child: Container(
                     margin: const EdgeInsets.symmetric(horizontal: 2),
-                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    padding: const EdgeInsets.symmetric(vertical: 4),
                     decoration: BoxDecoration(
                       gradient: isSelected
                           ? const LinearGradient(
@@ -2796,4 +2796,24 @@ class _DashboardScreenState extends State<DashboardScreen>
       ),
     );
   }
+}
+
+class _SliverTabBarDelegate extends SliverPersistentHeaderDelegate {
+  final Widget child;
+  _SliverTabBarDelegate(this.child);
+
+  @override
+  double get minExtent => 56.0;
+
+  @override
+  double get maxExtent => 56.0;
+
+  @override
+  Widget build(
+      BuildContext context, double shrinkOffset, bool overlapsContent) {
+    return child;
+  }
+
+  @override
+  bool shouldRebuild(covariant _SliverTabBarDelegate oldDelegate) => true;
 }
