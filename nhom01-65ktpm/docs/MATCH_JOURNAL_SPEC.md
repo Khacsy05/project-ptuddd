@@ -36,7 +36,7 @@ Phân hệ **Nhật ký Trận đấu & Buổi tập (Match Journal)** là nơi 
    - Ô **Lỗi lặp lại** đầu Tab 3: thẻ điểm yếu xuất hiện từ 2 lần trở lên trong 5 nhật ký gần nhất; chạm để lọc các nhật ký có lỗi đó.
    - Tìm kiếm theo tên đối thủ và theo thẻ.
 7. **Thẻ Trận Đấu Chia Sẻ (mở rộng v2):**
-   - Nút chia sẻ trên mỗi nhật ký mở thẻ tóm tắt (tỉ số, kết quả, sao, bàn, kiến tạo, số phút, thẻ tình huống, ảnh sân làm nền, tên cầu thủ).
+   - Nút chia sẻ trên mỗi nhật ký mở thẻ tóm tắt: hai đội và tỉ số, kết quả, danh hiệu của trận (Hat-trick, Cú đúp, Giữ sạch lưới...), ảnh đại diện, tên, số áo, vị trí, sao, bàn, kiến tạo, số phút, tỉ lệ góp công bàn thắng, thành tích đối đầu, thẻ tình huống, nhận xét, ảnh sân làm nền. Có thể ẩn nhận xét và điểm cần cải thiện trước khi chia sẻ.
    - Chụp thẻ thành ảnh PNG (`RepaintBoundary`) và chia sẻ qua `share_plus`; trên web không hỗ trợ chia sẻ file thì tự tải ảnh về.
 
 ---

@@ -1,7 +1,11 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:src/models/match_insights.dart';
 import 'package:src/models/match_journal.dart';
+import 'package:src/models/player_profile_model.dart';
 import 'package:src/screens/match_head_to_head_sheet.dart';
 import 'package:src/screens/match_journal_form_screen.dart';
 import 'package:src/screens/match_share_sheet.dart';
@@ -21,6 +25,8 @@ MatchJournal m({
   List<String> tags = const [],
   int? minutes,
   bool? isHome,
+  String? position,
+  String? review,
 }) =>
     MatchJournal(
       id: id,
@@ -36,6 +42,8 @@ MatchJournal m({
       tags: tags,
       minutesPlayed: minutes,
       isHome: isHome,
+      position: position,
+      reviewContent: review,
     );
 
 void main() {
@@ -200,7 +208,7 @@ void main() {
         home: Scaffold(
           body: Center(
             child: MatchShareCard(
-              playerName: 'Hà Văn Phong',
+              profile: const PlayerProfileModel(id: 'u', fullName: 'Hà Văn Phong', jerseyNumber: 9),
               journal: m(
                 date: DateTime(2026, 12, 1),
                 opponent: 'FC Bách Khoa',
@@ -218,12 +226,138 @@ void main() {
       ));
       expect(find.text('3 - 1'), findsOneWidget);
       expect(find.text('THẮNG'), findsOneWidget);
-      expect(find.text('vs FC Bách Khoa'), findsOneWidget);
+      expect(find.text('FC Bách Khoa'), findsOneWidget);
+      expect(find.text('FC 65KTPM'), findsOneWidget);
+      expect(find.text('CÚ ĐÚP'), findsOneWidget);
+      expect(find.text('Góp công 3/3 bàn của đội'), findsOneWidget);
+      expect(find.textContaining('Số áo 9'), findsOneWidget);
       expect(find.text('Dứt điểm tốt'), findsOneWidget);
       expect(find.text("90'"), findsOneWidget);
       expect(find.textContaining('SÂN NHÀ'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    test('Danh hiệu trận', () {
+      final d = DateTime(2026, 12, 1);
+      expect(matchHighlight(m(date: d, goals: 3)), 'HAT-TRICK');
+      expect(matchHighlight(m(date: d, goals: 5)), '5 BÀN MỘT TRẬN');
+      expect(matchHighlight(m(date: d, goals: 1, assists: 1)), 'GHI BÀN & KIẾN TẠO');
+      expect(matchHighlight(m(date: d, position: 'Thủ môn', scoreFor: 1, scoreAgainst: 0)), 'GIỮ SẠCH LƯỚI');
+      // Chưa ghi tỉ số thì không được coi là giữ sạch lưới.
+      expect(matchHighlight(m(date: d, position: 'Thủ môn')), isNull);
+      expect(matchHighlight(m(date: d, position: 'Tiền đạo', scoreFor: 1, scoreAgainst: 0)), isNull);
+    });
+
+    test('Góp công bàn thắng chỉ hiện khi số liệu khớp', () {
+      final d = DateTime(2026, 12, 1);
+      expect(goalContribution(m(date: d, goals: 1, assists: 1, scoreFor: 4, scoreAgainst: 0)),
+          'Góp công 2/4 bàn của đội');
+      expect(goalContribution(m(date: d, goals: 1)), isNull);
+      expect(goalContribution(m(date: d, goals: 3, scoreFor: 1, scoreAgainst: 0)), isNull);
+    });
+
+    test('Dòng đối đầu chỉ tính đến ngày của trận', () {
+      final a = m(date: DateTime(2026, 10, 1), opponent: 'FC Bách Khoa', scoreFor: 2, scoreAgainst: 1);
+      final b = m(date: DateTime(2026, 11, 1), opponent: 'fc bách khoa', scoreFor: 0, scoreAgainst: 3);
+      expect(headToHeadLine(a, [a, b]), 'Lần đầu gặp đối thủ này');
+      expect(headToHeadLine(b, [a, b]), 'Đã gặp 2 lần: 1 thắng, 0 hòa, 1 thua');
+      expect(headToHeadLine(m(date: DateTime(2026, 10, 1)), [a, b]), isNull);
+    });
+
+    test('Viết tắt tên đội', () {
+      expect(MatchShareCard.teamInitials('FC Bách Khoa'), 'BK');
+      expect(MatchShareCard.teamInitials('FC'), 'FC');
+      expect(MatchShareCard.teamInitials('  '), '?');
+    });
+
+    testWidgets('Thẻ đầy dữ liệu và tên dài không tràn; ẩn được phần riêng tư', (tester) async {
+      tester.view.physicalSize = const Size(390, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final j = m(
+        date: DateTime(2026, 12, 1),
+        opponent: 'Câu lạc bộ bóng đá Trường Đại học Xây Dựng Hà Nội',
+        scoreFor: 12,
+        scoreAgainst: 10,
+        goals: 4,
+        assists: 3,
+        minutes: 120,
+        isHome: false,
+        position: 'Tiền đạo',
+        review: 'Nhận xét rất dài ' * 20,
+        tags: [...MatchJournal.strengthTags, ...MatchJournal.weaknessTags],
+      );
+      Widget card(bool show) => MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: Center(
+                  child: MatchShareCard(
+                    journal: j,
+                    history: [j],
+                    profile: const PlayerProfileModel(
+                      id: 'u',
+                      fullName: 'Nguyễn Hoàng Trần Minh Phương Anh Tuấn',
+                      clubTeam: 'Đội bóng khoa Công nghệ thông tin 65KTPM',
+                    ),
+                    showReview: show,
+                    showWeaknesses: show,
+                  ),
+                ),
+              ),
+            ),
+          );
+      await tester.pumpWidget(card(true));
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Nhận xét rất dài'), findsOneWidget);
+      expect(find.text('Mất bóng'), findsOneWidget);
+      await tester.pumpWidget(card(false));
+      expect(find.textContaining('Nhận xét rất dài'), findsNothing);
+      expect(find.text('CẦN CẢI THIỆN'), findsNothing);
+      expect(find.text('Dứt điểm tốt'), findsOneWidget);
+    });
+  });
+
+  testWidgets('Bảng chia sẻ: ẩn nhận xét được và chụp ra ảnh PNG', (tester) async {
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final j = m(
+      date: DateTime(2026, 12, 1),
+      opponent: 'FC Bách Khoa',
+      scoreFor: 1,
+      scoreAgainst: 3,
+      review: 'Thể lực đuối',
+      tags: const ['Mất bóng'],
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showMatchShareSheet(context, j, history: [j]),
+            child: const Text('mở'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('mở'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Thể lực đuối'), findsOneWidget);
+    await tester.tap(find.text('Hiện nhận xét'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Thể lực đuối'), findsNothing);
+    expect(find.text('Mất bóng'), findsOneWidget);
+
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.ancestor(of: find.byType(MatchShareCard), matching: find.byType(RepaintBoundary)).first,
+    );
+    await tester.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: 3);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      expect(image.width, 340 * 3);
+      expect(png!.lengthInBytes, greaterThan(1000));
+      image.dispose();
+    });
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('HeadToHeadView hiển thị thành tích đối đầu', (tester) async {

@@ -664,7 +664,7 @@ class _MatchJournalScreenState extends State<MatchJournalScreen> {
                   IconButton(
                     tooltip: 'Chia sẻ thẻ trận đấu',
                     visualDensity: VisualDensity.compact,
-                    onPressed: () => showMatchShareSheet(context, j),
+                    onPressed: () => showMatchShareSheet(context, j, history: _items),
                     icon: const Icon(Icons.ios_share, color: Color(0xFF38BDF8), size: 20),
                   ),
                   IconButton(
