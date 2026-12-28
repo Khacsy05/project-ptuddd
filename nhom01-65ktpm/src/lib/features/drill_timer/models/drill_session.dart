@@ -35,18 +35,19 @@ class DrillSession {
       durationMinutes: map['duration_minutes'] as int? ?? 0,
       setsCompleted: map['sets_completed'] as int? ?? 1,
       createdAt: map['created_at'] != null
-          ? DateTime.parse(map['created_at'].toString())
+          ? DateTime.parse(map['created_at'].toString()).toLocal()
           : DateTime.now(),
       notes: map['notes'] as String?,
     );
   }
 
   String get formattedDateTime {
-    final day = createdAt.day.toString().padLeft(2, '0');
-    final month = createdAt.month.toString().padLeft(2, '0');
-    final year = createdAt.year.toString();
-    final hour = createdAt.hour.toString().padLeft(2, '0');
-    final minute = createdAt.minute.toString().padLeft(2, '0');
+    final local = createdAt.toLocal();
+    final day = local.day.toString().padLeft(2, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    final year = local.year.toString();
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
     return '$day/$month/$year $hour:$minute';
   }
 
